@@ -81,8 +81,7 @@ export function Rapport() {
       <Breadcrumbs items={[{ label: "Bu ay", to: "/" }, { label: "Rapor" }]} />
       <header className="page-head">
         <div>
-          <p className="eyebrow">Fellow rapor</p>
-          <h1>Kim ne yapmış?</h1>
+          <h1>Rapor</h1>
           <p className="lede">
             Bugüne kadar ({asOf}) beklenen kalemlere göre teslim oranı, eksikler ve zaman çizelgesi.
           </p>

@@ -42,8 +42,7 @@ export function MentorsPage() {
       <Breadcrumbs items={[{ label: "Bu ay", to: "/" }, { label: "Mentörler" }]} />
       <header className="page-head">
         <div>
-          <p className="eyebrow">Mentör pipeline</p>
-          <h1>Mentör eşleşmeleri</h1>
+          <h1>Mentörler</h1>
           <p className="lede">
             LM / UDY / SM / Global · Nisan–Ekim–Ocak hedefleri · doğrudan veya iletişimci loop.
             Global puan satırı Excel’de belirsiz — burada manuel takip.

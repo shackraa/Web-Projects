@@ -89,14 +89,13 @@ export function Dashboard() {
 
   return (
     <div className="page">
-      <PageTitle title={`Bu ay · ${flow.month}`} />
+      <PageTitle title="Bu ay" />
       <Breadcrumbs items={[{ label: "Bu ay" }]} />
       <header className="page-head">
         <div>
-          <p className="eyebrow">Erşen · {PERIOD.name}</p>
-          <h1>Bu ay · {flow.month}</h1>
+          <h1>Bu ay</h1>
           <p className="lede">
-            Bu ayın odakları, kim müdahale bekliyor, sınav çakışması riski.
+            {flow.month} · {PERIOD.name}. Odaklar, müdahale bekleyenler, sınav çakışması riski.
           </p>
         </div>
         <div className="stat-pills">

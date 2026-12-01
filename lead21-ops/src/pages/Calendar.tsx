@@ -37,12 +37,11 @@ export function CalendarPage() {
 
   return (
     <div className="page">
-      <PageTitle title="Takvim / Deadlines" />
-      <Breadcrumbs items={[{ label: "Bu ay", to: "/" }, { label: "Takvim" }]} />
+      <PageTitle title="Program Takvimi" />
+      <Breadcrumbs items={[{ label: "Bu ay", to: "/" }, { label: "Program Takvimi" }]} />
       <header className="page-head">
         <div>
-          <p className="eyebrow">Yenibirlider · Takvim / Deadlines</p>
-          <h1>Program akışı</h1>
+          <h1>Program Takvimi</h1>
           <p className="lede">
             Aylık akış, özel tarihler ve üniversite sınav haftaları. Çakışma riski kırmızı.
           </p>

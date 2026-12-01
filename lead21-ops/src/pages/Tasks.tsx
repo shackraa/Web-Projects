@@ -23,8 +23,7 @@ export function Tasks() {
     <div className="page">
       <header className="page-head">
         <div>
-          <p className="eyebrow">Görev tracker</p>
-          <h1>Modül & operasyon görevleri</h1>
+          <h1>Görevler</h1>
           <p className="lede">
             Deadline + durum (yapılmadı / gecikti / yapıldı). Geciken:{" "}
             <strong className="warn">{overdueCount}</strong>

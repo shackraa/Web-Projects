@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { Breadcrumbs } from "../components/Breadcrumbs";
+import { PageTitle } from "../components/PageTitle";
 import { FELLOWS_10, SCORE_CATEGORIES, TOTAL_IDEAL } from "../data/seed";
 import {
   barrierRatio,
@@ -49,13 +51,15 @@ export function Scores() {
 
   return (
     <div className="page">
+      <PageTitle title="Puan Durumu" />
+      <Breadcrumbs items={[{ label: "Bu ay", to: "/" }, { label: "Puan Durumu" }]} />
       <header className="page-head">
         <div>
-          <p className="eyebrow">Yenibirlider · Taze puan durumu</p>
-          <h1>Taze puan durumu</h1>
+          <h1>Puan Durumu</h1>
           <p className="lede">
-            Notion’daki puan sekmesinin canlı kopyası (toplam {TOTAL_IDEAL}). Ekip ortalaması{" "}
-            <strong>{Math.round(avg)}</strong> · %80 baraj paydası bonus hariç.
+            21 fellow puan tablosu — Notion taze puan durumunun canlı kopyası (toplam{" "}
+            {TOTAL_IDEAL}). Ekip ortalaması <strong>{Math.round(avg)}</strong> · %80 baraj
+            paydası bonus hariç.
           </p>
         </div>
         <div className="toolbar">

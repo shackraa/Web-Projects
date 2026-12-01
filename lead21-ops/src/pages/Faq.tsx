@@ -33,7 +33,7 @@ export function FaqPage() {
       <header className="page-head">
         <div>
           <p className="eyebrow">Yardım</p>
-          <h1>Sık sorulanlar</h1>
+          <h1>SSS</h1>
           <p className="lede">Erşen paneli — beş net cevap.</p>
         </div>
         <Link className="btn ghost" to="/gizlilik">

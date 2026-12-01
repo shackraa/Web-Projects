@@ -170,7 +170,7 @@ export function MailPage() {
       <header className="page-head">
         <div>
           <p className="eyebrow">İletişim</p>
-          <h1>Aşamalı uyarı maili</h1>
+          <h1>Mail zinciri</h1>
           <p className="lede">
             Nazik → net → disiplin. “Uyarı ×N” = bu fellow’a kaç kez müdahale maili
             gitti; her gönderimde +1.

@@ -1,4 +1,4 @@
-import { NavLink, Route, Routes, useLocation } from "react-router-dom";
+import { NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { PERIOD, TOTAL_IDEAL } from "./data/seed";
 import { CalendarPage } from "./pages/Calendar";
 import { Dashboard } from "./pages/Dashboard";
@@ -17,18 +17,19 @@ import { YearPlan } from "./pages/YearPlan";
 import { YenibirliderEmbed } from "./pages/YenibirliderEmbed";
 import { useStore } from "./state";
 
+/** Sol menü etiketi = sayfa h1 ile birebir örtüşür */
 const NAV = [
   { to: "/", label: "Bu ay", end: true },
   { to: "/hub", label: "Yenibirlider" },
-  { to: "/ybl-puan", label: "Yenibirlider / puan durumu" },
+  { to: "/puan", label: "Puan Durumu" },
+  { to: "/yogunluk-takvimi", label: "Yoğunluk Takvimi" },
   { to: "/fellows", label: "Fellow’lar" },
   { to: "/mentorler", label: "Mentörler" },
-  { to: "/puan", label: "Taze puan" },
   { to: "/mail", label: "Mail zinciri" },
   { to: "/plan", label: "Yıllık plan" },
   { to: "/rapor", label: "Rapor" },
   { to: "/gorevler", label: "Görevler" },
-  { to: "/takvim", label: "Takvim" },
+  { to: "/takvim", label: "Program Takvimi" },
 ];
 
 function StickyCta() {
@@ -119,7 +120,10 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Dashboard />} />
           <Route path="/hub" element={<HubPage />} />
-          <Route path="/ybl-puan" element={<YenibirliderEmbed />} />
+          {/* Eski yanlış rota: puan adıyla takvime gidiyordu → gerçek puan tablosu */}
+          <Route path="/ybl-puan" element={<Navigate to="/puan" replace />} />
+          <Route path="/yogunluk-takvimi" element={<YenibirliderEmbed />} />
+          <Route path="/musaitlik-takvimi" element={<Navigate to="/yogunluk-takvimi" replace />} />
           <Route path="/plan" element={<YearPlan />} />
           <Route path="/rapor" element={<Rapport />} />
           <Route path="/fellows" element={<Fellows />} />

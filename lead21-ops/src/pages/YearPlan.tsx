@@ -18,8 +18,7 @@ export function YearPlan() {
       <Breadcrumbs items={[{ label: "Bu ay", to: "/" }, { label: "Yıllık plan" }]} />
       <header className="page-head">
         <div>
-          <p className="eyebrow">Yıllık plan</p>
-          <h1>Ne zaman ne · kim yaptı</h1>
+          <h1>Yıllık plan</h1>
           <p className="lede">
             Program kalemleri tarih sırasıyla. Yeşil = teslim/katılım var; kırmızı = eksik. Satıra tıkla.
           </p>
