@@ -4,7 +4,7 @@ import { Breadcrumbs } from "../components/Breadcrumbs";
 import { PageTitle } from "../components/PageTitle";
 import { SelectMenu } from "../components/SelectMenu";
 import { useToast } from "../components/Toast";
-import { FELLOWS_10, type MentorKind, type MentorStatus } from "../data/seed";
+import { FELLOWS_10, type MentorMatch, type MentorStatus } from "../data/seed";
 import { universityForFellow } from "../data/examWeeks";
 import { formatTrDate } from "../lib/dates";
 import { useStore } from "../state";
@@ -24,11 +24,20 @@ const STATUS_OPTS = (Object.keys(STATUS_LABEL) as MentorStatus[]).map((s) => ({
 
 type QuickFilter = "all" | "late" | "udy" | "lm" | "done";
 
+type FellowGroup = {
+  fellow: string;
+  items: MentorMatch[];
+  late: number;
+  done: number;
+  kinds: string[];
+};
+
 export function MentorsPage() {
   const toast = useToast();
   const { mentors, setMentorStatus } = useStore();
   const [filter, setFilter] = useState<QuickFilter>("all");
   const [q, setQ] = useState("");
+  const [open, setOpen] = useState<Record<string, boolean>>({});
   const today = new Date().toISOString().slice(0, 10);
 
   const stats = useMemo(() => {
@@ -42,9 +51,9 @@ export function MentorsPage() {
     return { late, planned, done, total: mentors.length };
   }, [mentors, today]);
 
-  const rows = useMemo(() => {
+  const groups = useMemo(() => {
     const ql = q.trim().toLocaleLowerCase("tr");
-    return mentors
+    const filtered = mentors
       .filter((m) => {
         const late = m.status !== "yapildi" && (m.status === "sorun" || m.targetAt < today);
         if (filter === "late") return late;
@@ -67,7 +76,49 @@ export function MentorsPage() {
           s === "sorun" ? 0 : s === "planlandi" || s === "bekliyor" ? 1 : s === "eslesti" ? 2 : 3;
         return rank(a.status) - rank(b.status) || a.targetAt.localeCompare(b.targetAt);
       });
+
+    const map = new Map<string, MentorMatch[]>();
+    for (const m of filtered) {
+      const list = map.get(m.fellow) ?? [];
+      list.push(m);
+      map.set(m.fellow, list);
+    }
+
+    const out: FellowGroup[] = [];
+    for (const fellow of FELLOWS_10) {
+      const items = map.get(fellow);
+      if (!items?.length) continue;
+      const late = items.filter(
+        (m) => m.status !== "yapildi" && (m.status === "sorun" || m.targetAt < today),
+      ).length;
+      const done = items.filter((m) => m.status === "yapildi").length;
+      const kinds = [...new Set(items.map((m) => m.kind))];
+      out.push({ fellow, items, late, done, kinds });
+    }
+    // Any fellow not in FELLOWS_10 order
+    for (const [fellow, items] of map) {
+      if (out.some((g) => g.fellow === fellow)) continue;
+      const late = items.filter(
+        (m) => m.status !== "yapildi" && (m.status === "sorun" || m.targetAt < today),
+      ).length;
+      const done = items.filter((m) => m.status === "yapildi").length;
+      const kinds = [...new Set(items.map((m) => m.kind))];
+      out.push({ fellow, items, late, done, kinds });
+    }
+    return out;
   }, [mentors, filter, q, today]);
+
+  const allOpen = groups.length > 0 && groups.every((g) => open[g.fellow]);
+
+  function toggleFellow(fellow: string) {
+    setOpen((prev) => ({ ...prev, [fellow]: !prev[fellow] }));
+  }
+
+  function setAll(expanded: boolean) {
+    const next: Record<string, boolean> = {};
+    for (const g of groups) next[g.fellow] = expanded;
+    setOpen(next);
+  }
 
   return (
     <div className="page">
@@ -77,7 +128,8 @@ export function MentorsPage() {
         <div>
           <h1>Mentörler</h1>
           <p className="lede">
-            Geciken ve sorunlu eşleşmeleri kapat. LM / UDY / SM / Global hedefleri Nisan–Ekim–Ocak.
+            Her fellow tek satırda; tıkla, mentör dallarını aç. LM / UDY / SM / Global hedefleri
+            Nisan–Ekim–Ocak.
           </p>
         </div>
         <div className="stat-pills">
@@ -126,9 +178,17 @@ export function MentorsPage() {
             </button>
           ))}
         </div>
+        <button
+          type="button"
+          className="btn ghost sm"
+          onClick={() => setAll(!allOpen)}
+          disabled={!groups.length}
+        >
+          {allOpen ? "Tümünü kapat" : "Tümünü aç"}
+        </button>
       </div>
 
-      {rows.length === 0 ? (
+      {groups.length === 0 ? (
         <p className="panel muted">
           Filtreye uyan mentör kaydı yok.{" "}
           <button type="button" className="btn ghost sm" onClick={() => setFilter("all")}>
@@ -136,98 +196,139 @@ export function MentorsPage() {
           </button>
         </p>
       ) : (
-        <div className="table-wrap" data-tour="mentors-table">
-          <table className="table mentors-table">
-            <thead>
-              <tr>
-                <th>Fellow</th>
-                <th>Tür</th>
-                <th>Mentör</th>
-                <th>Pipeline</th>
-                <th>Hedef</th>
-                <th>Durum</th>
-                <th>Not</th>
-                <th>Aksiyon</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((m) => {
-                const late = m.status !== "yapildi" && m.targetAt < today;
-                const urgent = m.status === "sorun" || late;
-                const uni = universityForFellow(m.fellow);
-                return (
-                  <tr key={m.id} className={urgent ? "row-warn" : undefined}>
-                    <td>
-                      <Link className="name-link" to={`/fellows/${encodeURIComponent(m.fellow)}`}>
-                        {m.fellow}
-                      </Link>
-                      {uni.short !== "—" ? (
-                        <span className="muted tiny block mentor-uni">{uni.short}</span>
-                      ) : null}
-                    </td>
-                    <td>
-                      <span className="badge">{m.kind}</span>
-                    </td>
-                    <td>{m.mentorName}</td>
-                    <td>
-                      <span className="pipeline-pill">
-                        {m.pipeline === "dogrudan" ? "Doğrudan" : "İletişimci"}
-                      </span>
-                    </td>
-                    <td>
-                      <div className="cell-stack">
-                        <span className="mono tiny">{formatTrDate(m.targetAt)}</span>
-                        {late ? <span className="badge warn">Gecikti</span> : null}
-                      </div>
-                    </td>
-                    <td>
-                      <SelectMenu
-                        size="sm"
-                        className={`status-select status-${m.status}`}
-                        ariaLabel={`${m.fellow} durumu`}
-                        value={m.status}
-                        options={STATUS_OPTS}
-                        onChange={(v) => {
-                          setMentorStatus(m.id, v as MentorStatus, {
-                            note: v === "sorun" ? m.note || "Sorun" : m.note,
-                          });
-                          toast.push("Mentör durumu güncellendi");
-                        }}
-                      />
-                    </td>
-                    <td className="tiny mentor-note">{m.note || "—"}</td>
-                    <td>
-                      <div className="mentor-actions">
-                        {m.status !== "yapildi" && (
-                          <button
-                            type="button"
-                            className="btn ghost sm"
-                            onClick={() => {
-                              setMentorStatus(m.id, "yapildi");
-                              toast.push("Mentör görüşmesi tamamlandı");
-                            }}
-                          >
-                            Yapıldı
-                          </button>
-                        )}
-                        <Link
-                          className={`btn sm ${urgent ? "" : "ghost"}`}
-                          to={`/mail?fellow=${encodeURIComponent(m.fellow)}&chain=mentor-mario`}
+        <div className="mentor-tree" data-tour="mentors-table">
+          {groups.map((g) => {
+            const isOpen = !!open[g.fellow];
+            const uni = universityForFellow(g.fellow);
+            return (
+              <section
+                key={g.fellow}
+                className={`mentor-fellow ${isOpen ? "open" : ""} ${g.late ? "has-late" : ""}`}
+                data-fellow={g.fellow}
+              >
+                <button
+                  type="button"
+                  className="mentor-fellow-head"
+                  aria-expanded={isOpen}
+                  onClick={() => toggleFellow(g.fellow)}
+                >
+                  <span className="mentor-chevron" aria-hidden>
+                    {isOpen ? "▾" : "▸"}
+                  </span>
+                  <span className="mentor-fellow-main">
+                    <span className="mentor-fellow-name">{g.fellow}</span>
+                    {uni.short !== "—" ? (
+                      <span className="muted tiny">{uni.short}</span>
+                    ) : null}
+                  </span>
+                  <span className="mentor-fellow-meta">
+                    <span className="muted tiny">
+                      {g.items.length} mentör · {g.late ? `${g.late} gecikti` : "gecikme yok"} /{" "}
+                      {g.done} tamamlandı
+                    </span>
+                    <span className="mentor-kind-row">
+                      {g.kinds.map((k) => (
+                        <span key={k} className="badge">
+                          {k}
+                        </span>
+                      ))}
+                    </span>
+                  </span>
+                  <Link
+                    className="btn ghost sm mentor-file-link"
+                    to={`/fellows/${encodeURIComponent(g.fellow)}`}
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    Dosya
+                  </Link>
+                </button>
+
+                {isOpen ? (
+                  <ul className="mentor-branches" aria-label={`${g.fellow} mentörleri`}>
+                    {g.items.map((m) => {
+                      const late = m.status !== "yapildi" && m.targetAt < today;
+                      const urgent = m.status === "sorun" || late;
+                      return (
+                        <li
+                          key={m.id}
+                          className={`mentor-branch ${urgent ? "urgent" : ""}`}
+                          data-mentor-id={m.id}
                         >
-                          Mail
-                        </Link>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                          <span className="mentor-branch-rail" aria-hidden />
+                          <div className="mentor-branch-grid">
+                            <div>
+                              <span className="muted tiny block">Tür</span>
+                              <span className="badge">{m.kind}</span>
+                            </div>
+                            <div>
+                              <span className="muted tiny block">Mentör</span>
+                              <strong>{m.mentorName}</strong>
+                            </div>
+                            <div>
+                              <span className="muted tiny block">Pipeline</span>
+                              <span className="pipeline-pill">
+                                {m.pipeline === "dogrudan" ? "Doğrudan" : "İletişimci"}
+                              </span>
+                            </div>
+                            <div>
+                              <span className="muted tiny block">Hedef</span>
+                              <span className="mono tiny">{formatTrDate(m.targetAt)}</span>
+                              {late ? <span className="badge warn">Gecikti</span> : null}
+                            </div>
+                            <div>
+                              <span className="muted tiny block">Durum</span>
+                              <SelectMenu
+                                size="sm"
+                                className={`status-select status-${m.status}`}
+                                ariaLabel={`${m.fellow} · ${m.kind} durumu`}
+                                value={m.status}
+                                options={STATUS_OPTS}
+                                onChange={(v) => {
+                                  setMentorStatus(m.id, v as MentorStatus, {
+                                    note: v === "sorun" ? m.note || "Sorun" : m.note,
+                                  });
+                                  toast.push("Mentör durumu güncellendi");
+                                }}
+                              />
+                            </div>
+                            <div className="mentor-branch-note">
+                              <span className="muted tiny block">Not</span>
+                              <span className="tiny">{m.note || "—"}</span>
+                            </div>
+                            <div className="mentor-actions">
+                              {m.status !== "yapildi" && (
+                                <button
+                                  type="button"
+                                  className="btn ghost sm"
+                                  onClick={() => {
+                                    setMentorStatus(m.id, "yapildi");
+                                    toast.push("Mentör görüşmesi tamamlandı");
+                                  }}
+                                >
+                                  Yapıldı
+                                </button>
+                              )}
+                              <Link
+                                className={`btn sm ${urgent ? "" : "ghost"}`}
+                                to={`/mail?fellow=${encodeURIComponent(m.fellow)}&chain=mentor-mario`}
+                              >
+                                Mail
+                              </Link>
+                            </div>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : null}
+              </section>
+            );
+          })}
         </div>
       )}
 
       <p className="muted tiny mt">
-        {FELLOWS_10.length} fellow · {mentors.length} eşleşme kaydı (1. + 2. görüşme).
+        {groups.length} fellow · {mentors.length} eşleşme kaydı (1. + 2. görüşme).
       </p>
     </div>
   );

@@ -203,7 +203,7 @@ function Shell() {
 
       <main className="main">
         <div className="main-topbar desktop-only">
-          <p className="main-topbar-hint muted tiny">LEAD21 · {PERIOD.name}</p>
+          <p className="main-topbar-hint muted tiny">Erşen İkibudak · {PERIOD.name}</p>
           <GlobalTools onStartTour={tour.start} />
         </div>
         <Routes>

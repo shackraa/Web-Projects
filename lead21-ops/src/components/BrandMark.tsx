@@ -1,7 +1,7 @@
 import { useId } from "react";
 import { PERIOD } from "../data/seed";
 
-/** Sidebar / drawer brand: LEAD21 + YENİBİRLİDER + period, with ember flame. */
+/** Sidebar / drawer brand: LEAD21 + Yenibirlider + period, with ember flame. */
 export function BrandMark({
   compact = false,
 }: {
@@ -58,7 +58,7 @@ export function BrandMark({
         <span className="brand-lead" aria-label="LEAD21">
           <span className="brand-lead-text">LEAD21</span>
         </span>
-        <span className="brand-org">YENİBİRLİDER</span>
+        <span className="brand-org">Yenibirlider</span>
         {!compact ? <span className="brand-sub">{PERIOD.name}</span> : null}
       </span>
     </span>

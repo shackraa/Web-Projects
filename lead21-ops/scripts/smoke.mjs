@@ -225,21 +225,25 @@ async function run() {
   await page.evaluate(() => window.scrollTo(0, 0));
   await assertGlobalToolsVisible(page, "desktop home");
 
-  // Brand block: flame + YENİBİRLİDER + 10. Dönem, no Ideal/Ops clutter
+  // Brand block: flame + Yenibirlider + 10. Dönem, no Ideal/Ops clutter
   const brandCheck = await page.evaluate(() => {
     const side = document.querySelector("#side-nav");
     const text = side?.innerText || "";
+    const org = side?.querySelector(".brand-org")?.textContent?.trim() || "";
     return {
       hasFlame: !!side?.querySelector(".brand-flame-svg"),
-      hasOrg: /YENİBİRLİDER/.test(text),
+      org,
+      hasOrg: org === "Yenibirlider",
       hasPeriod: /10\.\s*Dönem/.test(text),
       hasOps: /Ops\s*·/.test(text),
       hasIdeal: /Ideal\s*925/i.test(text) || /baraj\s*%80/i.test(text),
       spacedOrg: /YENİ\s+BİR\s+LİDER/.test(text),
+      allCaps: org === "YENİBİRLİDER",
     };
   });
   if (!brandCheck.hasFlame) record("brand: flame svg missing in side nav");
-  if (!brandCheck.hasOrg) record("brand: YENİBİRLİDER missing");
+  if (!brandCheck.hasOrg) record(`brand: Yenibirlider missing (got "${brandCheck.org}")`);
+  if (brandCheck.allCaps) record("brand: still all-caps YENİBİRLİDER");
   if (!brandCheck.hasPeriod) record("brand: 10. Dönem missing");
   if (brandCheck.hasOps) record("brand: Ops · still present");
   if (brandCheck.hasIdeal) record("brand: Ideal/baraj note still present");
@@ -361,6 +365,37 @@ async function run() {
   await page.waitForTimeout(100);
   await page.screenshot({ path: path.join(MEDIA, "polish-light-heatmap.png"), fullPage: false });
   await page.screenshot({ path: path.join(MEDIA, "polish-fellow-cal.png"), fullPage: false });
+
+  // Admin heat map in light mode (month cards + Boş cells must stay light)
+  await page.getByRole("tab", { name: /Erşen|Admin/i }).click();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(280);
+  const adminHeat = await page.evaluate(() => {
+    const month = document.querySelector(".ybl-mini-month");
+    const empty = [...document.querySelectorAll(".ybl-mini-day")].find((el) => {
+      const bg = getComputedStyle(el).backgroundColor;
+      const m = bg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+      if (!m) return false;
+      const sum = Number(m[1]) + Number(m[2]) + Number(m[3]);
+      return sum > 650; // light empty cell ~ #f0f0f3
+    });
+    const monthBg = month ? getComputedStyle(month).backgroundColor : null;
+    const emptyBg = empty ? getComputedStyle(empty).backgroundColor : null;
+    const tip = document.querySelector(".main-topbar-hint")?.textContent?.trim() || "";
+    const org = document.querySelector(".brand-org")?.textContent?.trim() || "";
+    return { monthBg, emptyBg, tip, org, months: document.querySelectorAll(".ybl-mini-month").length };
+  });
+  if (adminHeat.months < 12) record(`admin heatmap: expected 12 months, got ${adminHeat.months}`);
+  if (adminHeat.monthBg) {
+    const m = adminHeat.monthBg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+    if (m && Number(m[1]) + Number(m[2]) + Number(m[3]) < 600) {
+      record(`admin heatmap: month card still dark (${adminHeat.monthBg})`);
+    }
+  }
+  if (!adminHeat.emptyBg) record("admin heatmap: no light Boş cell found");
+  if (!/Erşen İkibudak/.test(adminHeat.tip)) record(`topbar hint missing Erşen (${adminHeat.tip})`);
+  if (adminHeat.org !== "Yenibirlider") record(`brand org casing: "${adminHeat.org}"`);
+  await page.screenshot({ path: path.join(MEDIA, "polish-light-admin-heatmap.png"), fullPage: false });
 
   // Scores column sort: first click numeric = desc, second = asc
   await page.goto(BASE + "/puan", { waitUntil: "networkidle" });
@@ -488,6 +523,37 @@ async function run() {
   await page.waitForTimeout(200);
   await page.screenshot({ path: path.join(MEDIA, "polish-dark-program.png"), fullPage: false });
 
+  // Mentors fellow tree
+  await page.goto(BASE + "/mentorler", { waitUntil: "networkidle" });
+  await page.locator('.main-topbar .theme-toggle button:has-text("Koyu")').first().click();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(200);
+  const treeCheck = await page.evaluate(() => {
+    const heads = [...document.querySelectorAll(".mentor-fellow-head .mentor-fellow-name")].map(
+      (el) => el.textContent?.trim() || "",
+    );
+    return { count: heads.length, unique: new Set(heads).size };
+  });
+  if (!treeCheck.count) record("mentors: no fellow tree rows");
+  if (treeCheck.count !== treeCheck.unique) {
+    record(`mentors: duplicate fellow heads (${treeCheck.count} vs ${treeCheck.unique})`);
+  }
+  // caret should not be visible on th-like / heads (caret-color transparent)
+  const caretOk = await page.evaluate(() => {
+    const el = document.querySelector(".mentor-fellow-head, h1, th");
+    if (!el) return true;
+    return getComputedStyle(el).caretColor === "transparent" || getComputedStyle(el).caretColor === "rgba(0, 0, 0, 0)";
+  });
+  if (!caretOk) record("mentors: caret-color not transparent on non-editable chrome");
+  await page.locator(".mentor-fellow-head").first().click();
+  await page.waitForTimeout(220);
+  const branches = await page.locator(".mentor-fellow.open .mentor-branch").count();
+  if (branches < 1) record("mentors: expanding fellow did not reveal mentor branches");
+  await page.screenshot({ path: path.join(MEDIA, "polish-mentors-dark.png"), fullPage: false });
+  await page.locator('.main-topbar .theme-toggle button:has-text("Açık")').first().click();
+  await page.waitForTimeout(180);
+  await page.screenshot({ path: path.join(MEDIA, "polish-mentors-light.png"), fullPage: false });
+
   // Stay dark for tour
   await page.goto(BASE + "/", { waitUntil: "networkidle" });
   await page.locator('.main-topbar .theme-toggle button:has-text("Koyu")').first().click();
@@ -594,7 +660,7 @@ async function run() {
   await page.waitForTimeout(250);
   if ((await page.locator(".app-shell.nav-open").count()) === 0) record("mobile drawer did not open");
   const drawerBrand = await page.locator("#side-nav .brand-mark-wrap .brand-org").innerText();
-  if (!/YENİBİRLİDER/.test(drawerBrand)) record("mobile drawer brand missing YENİBİRLİDER");
+  if (drawerBrand.trim() !== "Yenibirlider") record(`mobile drawer brand casing: "${drawerBrand}"`);
   // Theme/guide should NOT be required in side drawer anymore
   const sideGuide = await page.locator("#side-nav .tour-trigger").count();
   if (sideGuide > 0) record("side nav still has duplicate Canlı Rehber");

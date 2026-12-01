@@ -43,7 +43,7 @@ type HeatLevel = {
   fg: string;
 };
 
-const HEAT_LEVELS: HeatLevel[] = [
+const HEAT_LEVELS_DARK: HeatLevel[] = [
   { max: 0, label: "Boş", color: "#202024", fg: "#a1a1aa" },
   { max: 2, label: "1–2", color: "#3f1218", fg: "#f5f5f7" },
   { max: 5, label: "3–5", color: "#6f1520", fg: "#fff" },
@@ -52,8 +52,24 @@ const HEAT_LEVELS: HeatLevel[] = [
   { max: Infinity, label: "16+", color: "#ff453a", fg: "#fff" },
 ];
 
-function heatFor(count: number): HeatLevel {
-  return HEAT_LEVELS.find((l) => count <= l.max) ?? HEAT_LEVELS[HEAT_LEVELS.length - 1];
+const HEAT_LEVELS_LIGHT: HeatLevel[] = [
+  { max: 0, label: "Boş", color: "#f0f0f3", fg: "#6b6560" },
+  { max: 2, label: "1–2", color: "#f7d4d7", fg: "#5c1a1f" },
+  { max: 5, label: "3–5", color: "#ef9aa3", fg: "#3f1014" },
+  { max: 10, label: "6–10", color: "#e15a67", fg: "#fff" },
+  { max: 15, label: "11–15", color: "#d61f2c", fg: "#fff" },
+  { max: Infinity, label: "16+", color: "#b91c28", fg: "#fff" },
+];
+
+function heatLevelsForTheme(): HeatLevel[] {
+  if (typeof document !== "undefined" && document.documentElement.getAttribute("data-theme") === "light") {
+    return HEAT_LEVELS_LIGHT;
+  }
+  return HEAT_LEVELS_DARK;
+}
+
+function heatFor(count: number, levels: HeatLevel[] = heatLevelsForTheme()): HeatLevel {
+  return levels.find((l) => count <= l.max) ?? levels[levels.length - 1];
 }
 
 function loadAll(): AllBusy {
@@ -225,6 +241,11 @@ function FellowCombobox({
 export function YenibirliderEmbed() {
   const toast = useToast();
   const [all, setAll] = useState<AllBusy>(() => loadAll());
+  const [theme, setTheme] = useState<"dark" | "light">(() =>
+    typeof document !== "undefined" && document.documentElement.getAttribute("data-theme") === "light"
+      ? "light"
+      : "dark",
+  );
   const [role, setRole] = useState<Role>(() => {
     try {
       return (localStorage.getItem(ROLE_KEY) as Role) || "fellow";
@@ -243,6 +264,19 @@ export function YenibirliderEmbed() {
   const [picked, setPicked] = useState<string | null>(null);
   const [hoverDay, setHoverDay] = useState<string | null>(null);
   const [rangeAnchor, setRangeAnchor] = useState<string | null>(null);
+
+  const heatLevels = theme === "light" ? HEAT_LEVELS_LIGHT : HEAT_LEVELS_DARK;
+
+  useEffect(() => {
+    const sync = () => {
+      const attr = document.documentElement.getAttribute("data-theme");
+      setTheme(attr === "light" ? "light" : "dark");
+    };
+    sync();
+    const mo = new MutationObserver(sync);
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    return () => mo.disconnect();
+  }, []);
 
   useEffect(() => {
     saveAll(all);
@@ -362,7 +396,7 @@ export function YenibirliderEmbed() {
 
   const detailIso = picked ?? hoverDay;
   const detailPeople = detailIso ? occupancy[detailIso] ?? [] : [];
-  const detailHeat = heatFor(detailPeople.length);
+  const detailHeat = heatFor(detailPeople.length, heatLevels);
 
   return (
     <div className="page ybl-embed">
@@ -633,7 +667,7 @@ export function YenibirliderEmbed() {
             </div>
 
             <div className="ybl-legend" aria-label="Yoğunluk lejandı">
-              {HEAT_LEVELS.map((l) => (
+              {heatLevels.map((l) => (
                 <span key={l.label} className="ybl-legend-item">
                   <span className="ybl-swatch" style={{ background: l.color }} />
                   <span className="muted tiny">{l.label}</span>
@@ -666,7 +700,7 @@ export function YenibirliderEmbed() {
                             const day = i + 1;
                             const iso = `${year}-${String(m0 + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
                             const people = occupancy[iso] ?? [];
-                            const heat = heatFor(people.length);
+                            const heat = heatFor(people.length, heatLevels);
                             const selected = picked === iso;
                             return (
                               <button
