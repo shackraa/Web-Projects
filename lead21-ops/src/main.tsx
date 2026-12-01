@@ -1,8 +1,5 @@
-import "@fontsource/source-sans-3/400.css";
-import "@fontsource/source-sans-3/600.css";
-import "@fontsource/source-sans-3/700.css";
-import "@fontsource/source-serif-4/600.css";
-import "@fontsource/source-serif-4/700.css";
+/* Windows + TR: Inter Variable (opsz+wght, latin-ext). macOS/iOS: SF Pro via system stack. */
+import "@fontsource-variable/inter/opsz.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, HashRouter } from "react-router-dom";

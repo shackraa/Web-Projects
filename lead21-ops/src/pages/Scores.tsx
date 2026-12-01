@@ -173,6 +173,12 @@ export function Scores() {
                 <td className="mono">{r.bonus || "—"}</td>
                 <td>
                   <span className={`badge ${r.low ? "danger" : "ok"}`}>{pctLabel(r.pct)}</span>
+                  <span
+                    className={`score-bar ${r.low ? "danger" : r.pct < 0.9 ? "warn" : ""}`}
+                    aria-hidden
+                  >
+                    <i style={{ width: `${Math.max(4, Math.min(100, Math.round(r.pct * 100)))}%` }} />
+                  </span>
                 </td>
                 {SCORE_CATEGORIES.map((c) => (
                   <td key={c.code}>

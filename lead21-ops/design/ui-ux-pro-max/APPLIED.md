@@ -21,7 +21,8 @@ Skill öncelik tablosu + pro-rules ile marka tercihleri birleştirildi:
 |---|---|
 | SVG ikon, emoji yok | Nav ve CTA’da emoji yok |
 | Semantic color tokens | `--accent` koyu kırmızı `#c62828`, zemin `#0b0a09` |
-| Tipografi çiftleri | Source Serif 4 + Source Sans 3 (Inter/Geist yok) |
+| Tipografi çiftleri | Apple SF Pro Display/Text (+ Inter Variable opsz Windows/TR fallback); serif yok |
+| Yüzey derinliği | Hairline `--line`, specular inset, frosted sticky `th`, segmented ay/rol, 150ms `--ease-apple` CTA |
 | Hover / active feedback | Takvim günleri hover + pressed state |
 | Legend + tooltip (charts) | Yoğunluk haritasında lejand + gün detayı (kimler) |
 | Touch 44×44 | Fellow gün hücreleri yeterli tıklama alanı |
