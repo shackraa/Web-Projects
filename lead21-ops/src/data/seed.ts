@@ -297,8 +297,44 @@ export type BonusEntry = {
   at: string;
 };
 
-/** Excel Bonus sütunu şu an boş — demo bonus yok */
-export const DEFAULT_BONUSES: BonusEntry[] = [];
+/** Örnek ekstra puanlar (neden + tarih) — hover tooltip’te görünür */
+export const DEFAULT_BONUSES: BonusEntry[] = [
+  {
+    id: "b-excel-1",
+    fellow: "Mehmet Buğra Alageyik",
+    points: 5,
+    reason: "SLJ Demo Day jüri birinciliği katkısı",
+    at: "2026-10-07",
+  },
+  {
+    id: "b-excel-2",
+    fellow: "Sude Ekici",
+    points: 5,
+    reason: "Sosyal Etki Demo Day birincilik kategorisi",
+    at: "2026-10-07",
+  },
+  {
+    id: "b-excel-3",
+    fellow: "Melih Macit",
+    points: 3,
+    reason: "Demo Day üçüncülük — ekip sunumu",
+    at: "2026-10-07",
+  },
+  {
+    id: "b-excel-4",
+    fellow: "Çağan Çalışkan",
+    points: 3,
+    reason: "Liderlik Cesareti kategorisi öne çıkma",
+    at: "2026-10-07",
+  },
+  {
+    id: "b-excel-5",
+    fellow: "Zeynep Rodoplu",
+    points: 2,
+    reason: "LEAD Talks konuşmacı önerisi ve host desteği",
+    at: "2026-09-20",
+  },
+];
 
 export type FellowMeta = {
   name: string;

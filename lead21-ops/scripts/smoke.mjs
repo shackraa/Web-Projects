@@ -70,7 +70,15 @@ async function run() {
     localStorage.setItem("lead21-tour-invite-v1", "1");
     localStorage.setItem("lead21-theme-v1", "dark");
     // Drop legacy demo caches so Excel v7 seed boots clean
-    for (const k of ["lead21-ops-v6", "lead21-ops-v5", "lead21-ops-v4", "lead21-ops-v3", "lead21-ops-v2"]) {
+    for (const k of [
+      "lead21-ops-v8",
+      "lead21-ops-v7",
+      "lead21-ops-v6",
+      "lead21-ops-v5",
+      "lead21-ops-v4",
+      "lead21-ops-v3",
+      "lead21-ops-v2",
+    ]) {
       localStorage.removeItem(k);
     }
   });
@@ -94,7 +102,22 @@ async function run() {
   await page.waitForTimeout(200);
   const themeLight = await page.evaluate(() => document.documentElement.getAttribute("data-theme"));
   if (themeLight !== "light") record(`theme: expected light, got ${themeLight}`);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(150);
   await checkOverflow(page, "desktop light /");
+  // Light surfaces must not keep dark row gradients
+  const darkRows = await page.evaluate(() => {
+    const rows = [...document.querySelectorAll(".pick-row")].slice(0, 6);
+    return rows.filter((el) => {
+      const bg = getComputedStyle(el).backgroundColor;
+      // rgb(r,g,b) — reject near-black cards in light mode
+      const m = bg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+      if (!m) return false;
+      const [, r, g, b] = m.map(Number);
+      return r + g + b < 120;
+    }).length;
+  });
+  if (darkRows > 0) record(`light theme: ${darkRows} pick-row(s) still dark`);
   await page.screenshot({
     path: path.join(MEDIA, "polish-light.png"),
     fullPage: false,
@@ -136,10 +159,30 @@ async function run() {
   }
   await page.waitForTimeout(200);
 
+  // Bonus hover tooltip on Puan Durumu
+  await page.goto(BASE + "/puan", { waitUntil: "networkidle" });
+  const bonusAnchor = page.locator(".bonus-tip-anchor").first();
+  if ((await bonusAnchor.count()) === 0) {
+    record("scores: no bonus tip anchors (seed bonuses missing?)");
+  } else {
+    await bonusAnchor.hover();
+    await page.waitForTimeout(200);
+    const tip = page.locator(".bonus-tip-pop");
+    if ((await tip.count()) === 0) record("scores: bonus tooltip did not open on hover");
+    else {
+      const tipText = await tip.innerText();
+      if (!/p\b/i.test(tipText) || tipText.length < 8) record("scores: bonus tooltip empty/weak");
+    }
+  }
+
   await page.goto(BASE + "/mail", { waitUntil: "networkidle" });
   await assertNoWarnCounter(page, "mail");
   const sendLabel = await page.locator("[data-tour='mail-send']").innerText();
   if (/uyarı|sayac|\+1/i.test(sendLabel)) record(`mail send label polluted: ${sendLabel}`);
+  const planOpt = await page.locator("select.select option").first().textContent();
+  if (planOpt && /^\d{4}-\d{2}-\d{2}/.test(planOpt.trim())) {
+    record(`mail: plan deadline still ISO (${planOpt.trim()})`);
+  }
   await page.screenshot({
     path: path.join(MEDIA, "polish-mail.png"),
     fullPage: false,

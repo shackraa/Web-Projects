@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { BonusTip } from "../components/BonusTip";
 import { Breadcrumbs } from "../components/Breadcrumbs";
 import { PageTitle } from "../components/PageTitle";
 import { useToast } from "../components/Toast";
@@ -211,7 +212,11 @@ export function Scores() {
                   </Link>
                 </td>
                 <td className="mono">{r.total}</td>
-                <td className="mono">{r.bonus || "—"}</td>
+                <td>
+                  <BonusTip bonuses={bonuses.filter((b) => b.fellow === r.name)}>
+                    {r.bonus || "—"}
+                  </BonusTip>
+                </td>
                 <td>
                   <span className={`badge ${r.low ? "danger" : "ok"}`}>{pctLabel(r.pct)}</span>
                   <span

@@ -21,7 +21,7 @@ const FAQ = [
   },
   {
     q: "Demo veriyi nasıl sıfırlarım?",
-    a: "Sol menüdeki “Demo veriyi sıfırla” localStorage v7’yi temizler ve Erşen Excel Skor snapshot seed’ini yeniden yükler.",
+    a: "Sol menüdeki “Demo veriyi sıfırla” localStorage v8’i temizler ve Erşen Excel Skor snapshot seed’ini yeniden yükler.",
   },
 ];
 

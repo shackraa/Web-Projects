@@ -357,7 +357,7 @@ export function MailPage() {
             <select className="select" value={planId} onChange={(e) => setPlanId(e.target.value)}>
               {PLAN_ITEMS.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.due} — {p.title}
+                  {formatTrDate(p.due)} — {p.title}
                 </option>
               ))}
             </select>

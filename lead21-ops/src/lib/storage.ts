@@ -1,6 +1,7 @@
-/** v7: Erşen Excel canlı Skor snapshot — eski demo localStorage'ı düşür */
-const KEY = "lead21-ops-v7";
+/** v8: Excel Skor + bonus nedenleri + light surface fix */
+const KEY = "lead21-ops-v8";
 const LEGACY_KEYS = [
+  "lead21-ops-v7",
   "lead21-ops-v6",
   "lead21-ops-v5",
   "lead21-ops-v4",
