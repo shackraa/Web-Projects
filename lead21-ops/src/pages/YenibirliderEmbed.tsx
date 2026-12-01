@@ -44,12 +44,12 @@ type HeatLevel = {
 };
 
 const HEAT_LEVELS: HeatLevel[] = [
-  { max: 0, label: "Boş", color: "#161412", fg: "#c4b8ab" },
-  { max: 2, label: "1–2", color: "#3a1414", fg: "#f2ebe3" },
-  { max: 5, label: "3–5", color: "#6b1c1c", fg: "#fff" },
-  { max: 10, label: "6–10", color: "#9e2424", fg: "#fff" },
-  { max: 15, label: "11–15", color: "#c62828", fg: "#fff" },
-  { max: Infinity, label: "16+", color: "#e53935", fg: "#fff" },
+  { max: 0, label: "Boş", color: "#202024", fg: "#a1a1aa" },
+  { max: 2, label: "1–2", color: "#3f1218", fg: "#f5f5f7" },
+  { max: 5, label: "3–5", color: "#6f1520", fg: "#fff" },
+  { max: 10, label: "6–10", color: "#a81824", fg: "#fff" },
+  { max: 15, label: "11–15", color: "#d61f2c", fg: "#fff" },
+  { max: Infinity, label: "16+", color: "#ff453a", fg: "#fff" },
 ];
 
 function heatFor(count: number): HeatLevel {

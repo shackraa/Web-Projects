@@ -362,7 +362,133 @@ async function run() {
   await page.screenshot({ path: path.join(MEDIA, "polish-light-heatmap.png"), fullPage: false });
   await page.screenshot({ path: path.join(MEDIA, "polish-fellow-cal.png"), fullPage: false });
 
-  // Back to dark for tour clarity, then still verify tour in light too briefly
+  // Scores column sort: first click numeric = desc, second = asc
+  await page.goto(BASE + "/puan", { waitUntil: "networkidle" });
+  await page.locator('.main-topbar .theme-toggle button:has-text("Açık")').first().click();
+  await page.locator('[data-sort="total"]').click();
+  await page.waitForTimeout(120);
+  const totalsDesc = await page.locator("tbody tr td[data-total]").evaluateAll((els) =>
+    els.map((el) => Number(el.getAttribute("data-total"))),
+  );
+  if (totalsDesc.length < 3) record("sort: too few total rows");
+  else {
+    const descOk = totalsDesc.every((v, i) => i === 0 || totalsDesc[i - 1] >= v);
+    if (!descOk) record(`sort total desc failed: ${totalsDesc.slice(0, 5).join(",")}`);
+  }
+  await page.locator('[data-sort="total"]').click();
+  await page.waitForTimeout(120);
+  const totalsAsc = await page.locator("tbody tr td[data-total]").evaluateAll((els) =>
+    els.map((el) => Number(el.getAttribute("data-total"))),
+  );
+  {
+    const ascOk = totalsAsc.every((v, i) => i === 0 || totalsAsc[i - 1] <= v);
+    if (!ascOk) record(`sort total asc failed: ${totalsAsc.slice(0, 5).join(",")}`);
+  }
+  const modSort = page.locator("button.th-sort[data-sort]").nth(1);
+  if ((await modSort.count()) > 0) {
+    await modSort.click();
+    await page.waitForTimeout(100);
+    const aria = await page.locator("th[aria-sort='descending']").count();
+    if (!aria) record("sort: module column missing aria-sort descending");
+  }
+
+  // Light fellows / plan / program
+  await page.goto(BASE + "/fellows", { waitUntil: "networkidle" });
+  await page.locator('.main-topbar .theme-toggle button:has-text("Açık")').first().click();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(200);
+  const avatarOk = await page.evaluate(() => {
+    const av = document.querySelector(".fellow-avatar.danger, .fellow-avatar.ok, .fellow-avatar.warn");
+    if (!av) return { ok: false, reason: "no avatar" };
+    const fg = getComputedStyle(av).color;
+    const bg = getComputedStyle(av).backgroundColor;
+    const fm = fg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+    const bm = bg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+    if (!fm || !bm) return { ok: false, reason: "parse" };
+    const fSum = Number(fm[1]) + Number(fm[2]) + Number(fm[3]);
+    const bSum = Number(bm[1]) + Number(bm[2]) + Number(bm[3]);
+    return { ok: Math.abs(fSum - bSum) > 180, fg, bg };
+  });
+  if (!avatarOk.ok) record(`fellows avatar low contrast (${avatarOk.fg} on ${avatarOk.bg})`);
+  if ((await page.locator(".select-menu").count()) === 0) record("fellows: custom SelectMenu missing");
+  await page.locator(".fellow-card .select-menu-trigger").first().click();
+  await page.waitForTimeout(120);
+  if ((await page.locator(".select-menu-list").count()) === 0) record("fellows: select menu did not open");
+  await page.keyboard.press("Escape");
+  await page.screenshot({ path: path.join(MEDIA, "polish-light-fellows.png"), fullPage: false });
+
+  await page.goto(BASE + "/plan", { waitUntil: "networkidle" });
+  await page.locator('.main-topbar .theme-toggle button:has-text("Açık")').first().click();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(200);
+  const planBg = await page.evaluate(() => {
+    const row = document.querySelector(".plan-row");
+    if (!row) return { ok: false, bg: "missing" };
+    const bg = getComputedStyle(row).backgroundColor;
+    const m = bg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+    if (!m) return { ok: false, bg };
+    return { ok: Number(m[1]) + Number(m[2]) + Number(m[3]) > 600, bg };
+  });
+  if (!planBg.ok) record(`plan light row still dark (${planBg.bg})`);
+  await page.screenshot({ path: path.join(MEDIA, "polish-light-plan.png"), fullPage: false });
+
+  await page.goto(BASE + "/takvim", { waitUntil: "networkidle" });
+  await page.locator('.main-topbar .theme-toggle button:has-text("Açık")').first().click();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(200);
+  const calBg = await page.evaluate(() => {
+    const card = document.querySelector(".month-card");
+    if (!card) return { ok: false, bg: "missing" };
+    const bg = getComputedStyle(card).backgroundColor;
+    const m = bg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+    if (!m) return { ok: false, bg };
+    return { ok: Number(m[1]) + Number(m[2]) + Number(m[3]) > 600, bg };
+  });
+  if (!calBg.ok) record(`program light month-card still dark (${calBg.bg})`);
+  await page.screenshot({ path: path.join(MEDIA, "polish-light-program.png"), fullPage: false });
+
+  // Dark graphite screenshots
+  await page.goto(BASE + "/", { waitUntil: "networkidle" });
+  await page.locator('.main-topbar .theme-toggle button:has-text("Koyu")').first().click();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(200);
+  const darkBg = await page.evaluate(() => {
+    const bg = getComputedStyle(document.body).backgroundColor;
+    const m = bg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+    if (!m) return { ok: false, bg };
+    const [, r, g, b] = m.map(Number);
+    const warmBias = r - b > 12 && r > g;
+    return { ok: !warmBias && r + g + b < 80, bg, r, g, b, warmBias };
+  });
+  if (!darkBg.ok) record(`dark palette still warm/non-graphite (${darkBg.bg})`);
+  await page.screenshot({ path: path.join(MEDIA, "polish-dark-home.png"), fullPage: false });
+
+  await page.goto(BASE + "/puan", { waitUntil: "networkidle" });
+  await page.locator('.main-topbar .theme-toggle button:has-text("Koyu")').first().click();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: path.join(MEDIA, "polish-dark-puan.png"), fullPage: false });
+
+  await page.goto(BASE + "/yogunluk-takvimi", { waitUntil: "networkidle" });
+  await page.locator('.main-topbar .theme-toggle button:has-text("Koyu")').first().click();
+  await page.getByRole("tab", { name: /Erşen|Admin/i }).click().catch(() => {});
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(250);
+  await page.screenshot({ path: path.join(MEDIA, "polish-dark-heatmap.png"), fullPage: false });
+
+  await page.goto(BASE + "/plan", { waitUntil: "networkidle" });
+  await page.locator('.main-topbar .theme-toggle button:has-text("Koyu")').first().click();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: path.join(MEDIA, "polish-dark-plan.png"), fullPage: false });
+
+  await page.goto(BASE + "/takvim", { waitUntil: "networkidle" });
+  await page.locator('.main-topbar .theme-toggle button:has-text("Koyu")').first().click();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: path.join(MEDIA, "polish-dark-program.png"), fullPage: false });
+
+  // Stay dark for tour
   await page.goto(BASE + "/", { waitUntil: "networkidle" });
   await page.locator('.main-topbar .theme-toggle button:has-text("Koyu")').first().click();
   await page.waitForTimeout(150);

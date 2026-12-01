@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { BonusTip } from "../components/BonusTip";
 import { Breadcrumbs } from "../components/Breadcrumbs";
 import { PageTitle } from "../components/PageTitle";
+import { SelectMenu } from "../components/SelectMenu";
 import { useToast } from "../components/Toast";
 import { FELLOWS_10, SCORE_CATEGORIES, TOTAL_IDEAL } from "../data/seed";
 import {
@@ -17,6 +18,8 @@ import {
 import { useStore } from "../state";
 
 type Filter = "all" | "low" | "ontrack";
+type SortKey = "name" | "total" | "bonus" | "pct" | (typeof SCORE_CATEGORIES)[number]["code"];
+type SortDir = "asc" | "desc";
 
 export function Scores() {
   const toast = useToast();
@@ -26,12 +29,14 @@ export function Scores() {
   const [reason, setReason] = useState("");
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
+  const [sortKey, setSortKey] = useState<SortKey>("total");
+  const [sortDir, setSortDir] = useState<SortDir>("asc");
 
   const avg = teamAverage(scores, bonuses, FELLOWS_10);
 
   const rows = useMemo(() => {
     const ql = q.trim().toLocaleLowerCase("tr");
-    return FELLOWS_10.map((f) => {
+    const mapped = FELLOWS_10.map((f) => {
       const total = fellowTotal(scores[f], bonuses, f);
       return {
         name: f,
@@ -40,15 +45,26 @@ export function Scores() {
         pct: barrierRatio(total),
         low: underBarrier(total),
       };
-    })
-      .filter((r) => {
-        if (filter === "low" && !r.low) return false;
-        if (filter === "ontrack" && r.low) return false;
-        if (!ql) return true;
-        return r.name.toLocaleLowerCase("tr").includes(ql);
-      })
-      .sort((a, b) => a.total - b.total);
-  }, [scores, bonuses, filter, q]);
+    }).filter((r) => {
+      if (filter === "low" && !r.low) return false;
+      if (filter === "ontrack" && r.low) return false;
+      if (!ql) return true;
+      return r.name.toLocaleLowerCase("tr").includes(ql);
+    });
+
+    const dir = sortDir === "asc" ? 1 : -1;
+    return mapped.sort((a, b) => {
+      if (sortKey === "name") {
+        return a.name.localeCompare(b.name, "tr") * dir;
+      }
+      if (sortKey === "total") return (a.total - b.total) * dir;
+      if (sortKey === "bonus") return (a.bonus - b.bonus) * dir;
+      if (sortKey === "pct") return (a.pct - b.pct) * dir;
+      const av = scores[a.name]?.[sortKey] ?? 0;
+      const bv = scores[b.name]?.[sortKey] ?? 0;
+      return (av - bv) * dir;
+    });
+  }, [scores, bonuses, filter, q, sortKey, sortDir]);
 
   const counts = useMemo(() => {
     let low = 0;
@@ -57,6 +73,30 @@ export function Scores() {
     }
     return { all: FELLOWS_10.length, low, ontrack: FELLOWS_10.length - low };
   }, [scores, bonuses]);
+
+  function toggleSort(key: SortKey) {
+    if (sortKey === key) {
+      setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+      return;
+    }
+    setSortKey(key);
+    // Name: first click A→Z; numeric: first click high→low
+    setSortDir(key === "name" ? "asc" : "desc");
+  }
+
+  function sortMark(key: SortKey) {
+    if (sortKey !== key) return null;
+    return (
+      <span className="th-sort-mark" aria-hidden>
+        {sortDir === "asc" ? "▲" : "▼"}
+      </span>
+    );
+  }
+
+  function ariaSort(key: SortKey): "ascending" | "descending" | "none" {
+    if (sortKey !== key) return "none";
+    return sortDir === "asc" ? "ascending" : "descending";
+  }
 
   function download() {
     const csv = exportCsv(FELLOWS_10, scores, bonuses);
@@ -142,13 +182,12 @@ export function Scores() {
             toast.push(`${fellow} için +${n} bonus kaydedildi`);
           }}
         >
-          <select className="select" value={fellow} onChange={(e) => setFellow(e.target.value)}>
-            {FELLOWS_10.map((f) => (
-              <option key={f} value={f}>
-                {f}
-              </option>
-            ))}
-          </select>
+          <SelectMenu
+            ariaLabel="Bonus fellow"
+            value={fellow}
+            options={FELLOWS_10.map((f) => ({ value: f, label: f }))}
+            onChange={setFellow}
+          />
           <input
             className="input num"
             type="number"
@@ -189,29 +228,71 @@ export function Scores() {
       </section>
 
       <div className="table-wrap scroll-x" data-tour="scores-table">
-        <table className="table dense sticky-first">
+        <table className="table dense sticky-first sortable">
           <thead>
             <tr>
-              <th>Fellow</th>
-              <th>Toplam</th>
-              <th>Bonus</th>
-              <th>%</th>
+              <th aria-sort={ariaSort("name")}>
+                <button
+                  type="button"
+                  className={`th-sort ${sortKey === "name" ? "active" : ""}`}
+                  onClick={() => toggleSort("name")}
+                >
+                  Fellow {sortMark("name")}
+                </button>
+              </th>
+              <th aria-sort={ariaSort("total")}>
+                <button
+                  type="button"
+                  className={`th-sort ${sortKey === "total" ? "active" : ""}`}
+                  data-sort="total"
+                  onClick={() => toggleSort("total")}
+                >
+                  Toplam {sortMark("total")}
+                </button>
+              </th>
+              <th aria-sort={ariaSort("bonus")}>
+                <button
+                  type="button"
+                  className={`th-sort ${sortKey === "bonus" ? "active" : ""}`}
+                  onClick={() => toggleSort("bonus")}
+                >
+                  Bonus {sortMark("bonus")}
+                </button>
+              </th>
+              <th aria-sort={ariaSort("pct")}>
+                <button
+                  type="button"
+                  className={`th-sort ${sortKey === "pct" ? "active" : ""}`}
+                  onClick={() => toggleSort("pct")}
+                >
+                  % {sortMark("pct")}
+                </button>
+              </th>
               {SCORE_CATEGORIES.map((c) => (
-                <th key={c.code} title={`İdeal ${c.ideal}`}>
-                  {c.label}
+                <th key={c.code} title={`İdeal ${c.ideal}`} aria-sort={ariaSort(c.code)}>
+                  <button
+                    type="button"
+                    className={`th-sort ${sortKey === c.code ? "active" : ""}`}
+                    data-sort={c.code}
+                    onClick={() => toggleSort(c.code)}
+                  >
+                    {c.label} {sortMark(c.code)}
+                  </button>
                 </th>
               ))}
             </tr>
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.name} className={r.low ? "row-warn" : undefined}>
+              <tr key={r.name} className={r.low ? "row-warn" : undefined} data-fellow={r.name}>
                 <td className="sticky-col">
                   <Link className="name-link" to={`/fellows/${encodeURIComponent(r.name)}`}>
                     {r.name}
                   </Link>
                 </td>
-                <td className="mono">{r.total}</td>
+                <td className="mono" data-total={r.total}>
+                  {r.total}
+                </td>
                 <td>
                   <BonusTip bonuses={bonuses.filter((b) => b.fellow === r.name)}>
                     {r.bonus || "—"}

@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Breadcrumbs } from "../components/Breadcrumbs";
 import { PageTitle } from "../components/PageTitle";
+import { SelectMenu } from "../components/SelectMenu";
 import { useToast } from "../components/Toast";
 import { FELLOWS_10, type MentorKind, type MentorStatus } from "../data/seed";
 import { universityForFellow } from "../data/examWeeks";
@@ -15,6 +16,11 @@ const STATUS_LABEL: Record<MentorStatus, string> = {
   yapildi: "Yapıldı",
   sorun: "Sorun",
 };
+
+const STATUS_OPTS = (Object.keys(STATUS_LABEL) as MentorStatus[]).map((s) => ({
+  value: s,
+  label: STATUS_LABEL[s],
+}));
 
 type QuickFilter = "all" | "late" | "udy" | "lm" | "done";
 
@@ -175,23 +181,19 @@ export function MentorsPage() {
                       </div>
                     </td>
                     <td>
-                      <select
-                        className={`select sm status-select status-${m.status}`}
+                      <SelectMenu
+                        size="sm"
+                        className={`status-select status-${m.status}`}
+                        ariaLabel={`${m.fellow} durumu`}
                         value={m.status}
-                        onChange={(e) => {
-                          setMentorStatus(m.id, e.target.value as MentorStatus, {
-                            note: e.target.value === "sorun" ? m.note || "Sorun" : m.note,
+                        options={STATUS_OPTS}
+                        onChange={(v) => {
+                          setMentorStatus(m.id, v as MentorStatus, {
+                            note: v === "sorun" ? m.note || "Sorun" : m.note,
                           });
                           toast.push("Mentör durumu güncellendi");
                         }}
-                        aria-label={`${m.fellow} durumu`}
-                      >
-                        {(Object.keys(STATUS_LABEL) as MentorStatus[]).map((s) => (
-                          <option key={s} value={s}>
-                            {STATUS_LABEL[s]}
-                          </option>
-                        ))}
-                      </select>
+                      />
                     </td>
                     <td className="tiny mentor-note">{m.note || "—"}</td>
                     <td>

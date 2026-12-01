@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Breadcrumbs } from "../components/Breadcrumbs";
 import { PageTitle } from "../components/PageTitle";
+import { SelectMenu } from "../components/SelectMenu";
 import { universityForFellow, windowsActiveOn } from "../data/examWeeks";
 import { SCORE_CATEGORIES } from "../data/seed";
 import { fellowIssues, moduleSnapshot } from "../lib/modules";
@@ -10,6 +11,18 @@ import { useStore } from "../state";
 
 type Filter = "all" | "low" | "exam" | "ontrack";
 type Sort = "pct-asc" | "pct-desc" | "name";
+
+const STATUS_OPTS = [
+  { value: "aktif", label: "aktif" },
+  { value: "uyari", label: "takip" },
+  { value: "mezuniyet", label: "mezuniyet" },
+];
+
+const SORT_OPTS = [
+  { value: "pct-asc", label: "Puan artan" },
+  { value: "pct-desc", label: "Puan azalan" },
+  { value: "name", label: "İsim A–Z" },
+];
 
 function initials(name: string) {
   return name
@@ -136,16 +149,14 @@ export function Fellows() {
             </button>
           ))}
         </div>
-        <select
-          className="select sm sort-select"
+        <SelectMenu
+          className="sort-select"
+          size="sm"
+          ariaLabel="Sıralama"
           value={sort}
-          onChange={(e) => setSort(e.target.value as Sort)}
-          aria-label="Sıralama"
-        >
-          <option value="pct-asc">Puan artan</option>
-          <option value="pct-desc">Puan azalan</option>
-          <option value="name">İsim A–Z</option>
-        </select>
+          options={SORT_OPTS}
+          onChange={(v) => setSort(v as Sort)}
+        />
       </div>
 
       {rows.length === 0 ? (
@@ -213,20 +224,17 @@ export function Fellows() {
                 <div className="fellow-card-actions">
                   <label className="fellow-status">
                     <span className="sr-only">Durum</span>
-                    <select
-                      className="select sm"
+                    <SelectMenu
+                      size="sm"
+                      ariaLabel={`${f.name} durumu`}
                       value={f.status}
-                      onClick={(e) => e.stopPropagation()}
-                      onChange={(e) =>
+                      options={STATUS_OPTS}
+                      onChange={(v) =>
                         updateFellow(f.name, {
-                          status: e.target.value as "aktif" | "uyari" | "mezuniyet",
+                          status: v as "aktif" | "uyari" | "mezuniyet",
                         })
                       }
-                    >
-                      <option value="aktif">aktif</option>
-                      <option value="uyari">takip</option>
-                      <option value="mezuniyet">mezuniyet</option>
-                    </select>
+                    />
                   </label>
                   <Link
                     className={`btn sm ${f.low || f.issueCount ? "" : "ghost"}`}
