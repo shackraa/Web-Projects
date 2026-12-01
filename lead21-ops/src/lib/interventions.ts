@@ -7,6 +7,7 @@ import {
   type MentorMatch,
   type StageProgress,
 } from "../data/seed";
+import { formatTrDate } from "./dates";
 import { fellowIssues, moduleSnapshot } from "./modules";
 import { fellowCompletion } from "./plan";
 import { barrierRatio, fellowTotal, underBarrier } from "./scoring";
@@ -81,7 +82,7 @@ export function buildInterventions(opts: {
         fellow,
         kind: "eksik",
         reason: "Eksik teslim",
-        detail: `${m.title} · ${m.due}`,
+        detail: `${m.title} · ${formatTrDate(m.due)}`,
         dose,
         mailChainId: "eksik-mario",
         planId: m.id,
@@ -103,7 +104,7 @@ export function buildInterventions(opts: {
         detail:
           m.status === "sorun"
             ? m.note || "Mentör sorun"
-            : `${m.mentorName} · hedef ${m.targetAt} (gecikti)`,
+            : `${m.mentorName} · hedef ${formatTrDate(m.targetAt)} (gecikti)`,
         dose,
         mailChainId: "mentor-mario",
         moduleCode: "mentorluk",

@@ -140,14 +140,22 @@ textarea {
     position: fixed;
     inset: 0 auto 0 0;
     width: min(18rem, 86vw);
-    z-index: 50;
+    z-index: 60;
     transform: translateX(-105%);
     transition: transform 0.2s ease;
     border-right: 1px solid var(--line) !important;
     border-bottom: none !important;
     background: #100e0c;
     overflow: auto;
-    padding-top: 1rem;
+    padding: 1rem 1rem 1.5rem;
+    padding-top: max(1rem, env(safe-area-inset-top));
+  }
+  .side .brand-mark {
+    width: 132px;
+    height: auto;
+  }
+  .nav-backdrop {
+    z-index: 55;
   }
   .app-shell.nav-open .side {
     transform: translateX(0);
@@ -514,15 +522,72 @@ h3.subh,
 .upcoming-row {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
+  align-items: flex-start !important;
   gap: 0.75rem;
+  text-align: left;
 }
 
+.list.compact li.upcoming-row > a.upcoming-main,
 .upcoming-main {
-  display: flex;
+  display: flex !important;
   flex-direction: column;
+  align-items: flex-start !important;
+  justify-content: flex-start !important;
+  text-align: left;
   gap: 0.15rem;
   min-width: 0;
+  width: auto !important;
+  flex: 1;
+}
+
+.upcoming-main .pick-name,
+.upcoming-main .muted {
+  text-align: left;
+  width: 100%;
+}
+
+.upcoming-row > .badge {
+  flex-shrink: 0;
+  margin-top: 0.15rem;
+}
+
+.side-drawer-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+}
+
+.side-drawer-head .brand-block {
+  margin-bottom: 0;
+}
+
+.nav-close {
+  display: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--text);
+  font-size: 1.35rem;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+}
+
+.nav-close:hover {
+  border-color: rgba(198, 40, 40, 0.55);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+@media (max-width: 900px) {
+  .nav-close {
+    display: inline-flex;
+  }
 }
 
 .mt {

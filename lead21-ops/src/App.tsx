@@ -124,16 +124,26 @@ function Shell() {
       ) : null}
 
       <aside className="side" id="side-nav">
-        <NavLink to="/" className="brand-block desktop-only" end>
-          <img
-            className="brand-mark"
-            src={`${import.meta.env.BASE_URL}lead21-mark.svg`}
-            alt="LEAD21"
-            width={148}
-            height={38}
-          />
-          <span className="brand-sub">Ops · {PERIOD.name}</span>
-        </NavLink>
+        <div className="side-drawer-head">
+          <NavLink to="/" className="brand-block" end onClick={() => setNavOpen(false)}>
+            <img
+              className="brand-mark"
+              src={`${import.meta.env.BASE_URL}lead21-mark.svg`}
+              alt="LEAD21"
+              width={148}
+              height={38}
+            />
+            <span className="brand-sub">Ops · {PERIOD.name}</span>
+          </NavLink>
+          <button
+            type="button"
+            className="nav-close"
+            aria-label="Kapat"
+            onClick={() => setNavOpen(false)}
+          >
+            ×
+          </button>
+        </div>
         <p className="side-note">Ideal {TOTAL_IDEAL} · baraj %80</p>
         <nav className="nav">
           {NAV.map((n) => (

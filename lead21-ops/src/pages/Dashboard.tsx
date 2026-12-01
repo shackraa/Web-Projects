@@ -76,6 +76,12 @@ export function Dashboard() {
     [scores, bonuses, stages, activities, mentors, warnCounts, today],
   );
 
+  const uniqueInterventionFellows = useMemo(() => {
+    const seen = new Set<string>();
+    for (const i of interventions) seen.add(i.fellow);
+    return [...seen];
+  }, [interventions]);
+
   const avg = teamAverage(scores, bonuses, FELLOWS_10);
   const under = FELLOWS_10.filter((f) =>
     underBarrier(fellowTotal(scores[f], bonuses, f)),
@@ -111,8 +117,8 @@ export function Dashboard() {
           </div>
           <div className="stat">
             <span className="stat-label">Müdahale</span>
-            <strong className={interventions.length ? "warn" : "ok"}>
-              {interventions.length}
+            <strong className={uniqueInterventionFellows.length ? "warn" : "ok"}>
+              {uniqueInterventionFellows.length}
             </strong>
           </div>
         </div>
@@ -174,29 +180,23 @@ export function Dashboard() {
             <h2>Müdahale kuyruğu</h2>
             <Link to="/mail">Mail zinciri</Link>
           </div>
-          {interventions.length === 0 ? (
+          {uniqueInterventionFellows.length === 0 ? (
             <p className="muted">Şu an kritik müdahale yok.</p>
           ) : (
             <ul className="pick-list">
-              {(() => {
-                const seen = new Set<string>();
-                const unique = interventions.filter((i) => {
-                  if (seen.has(i.fellow)) return false;
-                  seen.add(i.fellow);
-                  return true;
-                });
-                return unique.slice(0, 12);
-              })().map((i) => {
-                const uni = universityForFellow(i.fellow);
+              {uniqueInterventionFellows.slice(0, 12).map((fellowName) => {
+                const group = interventions.filter((x) => x.fellow === fellowName);
+                const i = group[0];
+                const uni = universityForFellow(fellowName);
                 const examHit = windowsInMonth(uni, month).length > 0;
-                const extra = interventions.filter((x) => x.fellow === i.fellow).length - 1;
+                const extra = group.length - 1;
                 return (
-                <li key={i.id} className={`pick-row ${examHit ? "exam-risk" : ""}`}>
+                <li key={fellowName} className={`pick-row ${examHit ? "exam-risk" : ""}`}>
                   <Link
                     className="pick-main"
-                    to={`/fellows/${encodeURIComponent(i.fellow)}`}
+                    to={`/fellows/${encodeURIComponent(fellowName)}`}
                   >
-                    <span className="pick-name">{i.fellow}</span>
+                    <span className="pick-name">{fellowName}</span>
                     <span className="muted block tiny">
                       {i.reason} · {i.detail}
                       {extra > 0 ? ` · +${extra} konu daha` : ""}
@@ -211,7 +211,7 @@ export function Dashboard() {
                     </span>
                     <Link
                       className="btn sm"
-                      to={`/mail?fellow=${encodeURIComponent(i.fellow)}&chain=${i.mailChainId}${
+                      to={`/mail?fellow=${encodeURIComponent(fellowName)}&chain=${i.mailChainId}${
                         i.planId ? `&plan=${i.planId}` : ""
                       }&dose=${Math.min(3, Math.max(1, (i.dose || 0) + 1))}`}
                     >
@@ -243,7 +243,7 @@ export function Dashboard() {
                 <li key={t.id} className="pick-row">
                   <Link className="pick-main" to="/gorevler">
                     <span className="pick-name">{t.title}</span>
-                    <span className="muted block tiny">{t.due}</span>
+                    <span className="muted block tiny">{formatTrDate(t.due)}</span>
                   </Link>
                   <span className={`badge ${t.status === "gecikti" ? "danger" : "warn"}`}>
                     {TASK_LABEL[t.status] ?? t.status}

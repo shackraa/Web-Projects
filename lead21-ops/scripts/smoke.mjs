@@ -105,10 +105,14 @@ async function run() {
   await checkOverflow(page, "mobile /");
   const topbar = await page.locator(".mobile-topbar").isVisible();
   if (!topbar) record("mobile topbar missing");
-  await page.getByRole("button", { name: /Menü/i }).click();
-  await page.waitForTimeout(200);
+  await page.locator(".nav-toggle").click();
+  await page.waitForTimeout(250);
   const open = await page.locator(".app-shell.nav-open").count();
   if (!open) record("mobile drawer did not open");
+  const brandInDrawer = await page.locator("#side-nav .brand-mark").isVisible();
+  if (!brandInDrawer) record("mobile drawer missing LEAD21 brand mark");
+  const closeBtn = await page.locator("#side-nav .nav-close").isVisible();
+  if (!closeBtn) record("mobile drawer missing close button");
   await page.screenshot({
     path: path.join(MEDIA, "polish-mobile.png"),
     fullPage: false,
