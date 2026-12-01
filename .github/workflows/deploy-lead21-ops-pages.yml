@@ -28,6 +28,7 @@ jobs:
         working-directory: lead21-ops
         env:
           VITE_ROUTER: hash
+          VITE_BASE: ./
         run: |
           npm ci
           npm run build

@@ -35,9 +35,8 @@ function mailApiPlugin(): Plugin {
 }
 
 export default defineConfig({
-  // Relative base works on GitHub Pages (/Web-Projects/) and root hosts (deed.page).
-  // Pair with VITE_ROUTER=hash for static hosts without SPA rewrite.
-  base: "./",
+  // Default "/" for Vercel and root SPA hosts; set VITE_BASE="./" for subpath static hosts (e.g. GitHub Pages).
+  base: process.env.VITE_BASE || "/",
   plugins: [react(), mailApiPlugin()],
   preview: {
     host: "127.0.0.1",

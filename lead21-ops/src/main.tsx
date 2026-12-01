@@ -12,9 +12,12 @@ import { StoreProvider } from "./state";
 
 const useHash = import.meta.env.VITE_ROUTER === "hash";
 const Router = useHash ? HashRouter : BrowserRouter;
+const baseUrl = import.meta.env.BASE_URL;
 const routerProps = useHash
   ? {}
-  : { basename: import.meta.env.BASE_URL.replace(/\/$/, "") };
+  : baseUrl && baseUrl !== "/" && baseUrl !== "./"
+    ? { basename: baseUrl.replace(/\/$/, "") }
+    : {};
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
