@@ -1,6 +1,10 @@
 import { useEffect, useState } from "react";
 import { NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
-import { PERIOD, TOTAL_IDEAL } from "./data/seed";
+import { BrandMark } from "./components/BrandMark";
+import { LiveTourOverlay, TourInvite, useLiveTour } from "./components/LiveTour";
+import { ThemeToggle } from "./components/ThemeToggle";
+import { ToastProvider, useToast } from "./components/Toast";
+import { applyTheme, readTheme } from "./lib/theme";
 import { CalendarPage } from "./pages/Calendar";
 import { Dashboard } from "./pages/Dashboard";
 import { FaqPage } from "./pages/Faq";
@@ -16,10 +20,6 @@ import { Scores } from "./pages/Scores";
 import { Tasks } from "./pages/Tasks";
 import { YearPlan } from "./pages/YearPlan";
 import { YenibirliderEmbed } from "./pages/YenibirliderEmbed";
-import { LiveTourOverlay, TourInvite, useLiveTour } from "./components/LiveTour";
-import { ThemeToggle } from "./components/ThemeToggle";
-import { ToastProvider, useToast } from "./components/Toast";
-import { applyTheme, readTheme } from "./lib/theme";
 import { useStore } from "./state";
 
 /** Sol menü etiketi = sayfa h1 ile birebir örtüşür */
@@ -78,6 +78,22 @@ function StickyCta() {
   );
 }
 
+function GlobalTools({ onStartTour }: { onStartTour: () => void }) {
+  return (
+    <div className="global-tools" data-tour="global-tools">
+      <ThemeToggle compact />
+      <button
+        type="button"
+        className="btn ghost sm tour-trigger"
+        data-tour="guide-btn"
+        onClick={onStartTour}
+      >
+        Canlı Rehber
+      </button>
+    </div>
+  );
+}
+
 function Shell() {
   const { resetDemo } = useStore();
   const toast = useToast();
@@ -99,7 +115,7 @@ function Shell() {
   }, [navOpen]);
 
   return (
-    <div className={`app-shell ${navOpen ? "nav-open" : ""}`}>
+    <div className={`app-shell ${navOpen ? "nav-open" : ""} ${tour.open ? "tour-open" : ""}`}>
       <header className="mobile-topbar">
         <button
           type="button"
@@ -111,15 +127,15 @@ function Shell() {
           <span className="nav-toggle-bars" aria-hidden />
           Menü
         </button>
-        <NavLink to="/" className="mobile-brand" end>
-          <img
-            src={`${import.meta.env.BASE_URL}lead21-mark.svg`}
-            alt="LEAD21"
-            width={112}
-            height={28}
-          />
+        <NavLink to="/" className="mobile-brand" end aria-label="LEAD21 ana sayfa">
+          <BrandMark compact />
         </NavLink>
-        <ThemeToggle compact />
+        <GlobalTools
+          onStartTour={() => {
+            setNavOpen(false);
+            tour.start();
+          }}
+        />
       </header>
 
       {navOpen ? (
@@ -133,15 +149,14 @@ function Shell() {
 
       <aside className="side" id="side-nav">
         <div className="side-drawer-head">
-          <NavLink to="/" className="brand-block" end onClick={() => setNavOpen(false)}>
-            <img
-              className="brand-mark"
-              src={`${import.meta.env.BASE_URL}lead21-mark.svg`}
-              alt="LEAD21"
-              width={148}
-              height={38}
-            />
-            <span className="brand-sub">Ops · {PERIOD.name}</span>
+          <NavLink
+            to="/"
+            className="brand-block"
+            end
+            onClick={() => setNavOpen(false)}
+            aria-label="LEAD21 ana sayfa"
+          >
+            <BrandMark />
           </NavLink>
           <button
             type="button"
@@ -152,7 +167,6 @@ function Shell() {
             ×
           </button>
         </div>
-        <p className="side-note">Ideal {TOTAL_IDEAL} · baraj %80</p>
         <nav className="nav">
           {NAV.map((n) => (
             <NavLink
@@ -166,18 +180,6 @@ function Shell() {
           ))}
         </nav>
         <div className="side-tools">
-          <ThemeToggle />
-          <button
-            type="button"
-            className="btn ghost sm tour-trigger"
-            data-tour="guide-btn"
-            onClick={() => {
-              setNavOpen(false);
-              tour.start();
-            }}
-          >
-            Canlı Rehber
-          </button>
           <button
             type="button"
             className="btn ghost reset"
@@ -199,6 +201,10 @@ function Shell() {
       </aside>
 
       <main className="main">
+        <div className="main-topbar desktop-only">
+          <p className="main-topbar-hint muted tiny">LEAD21 Ops</p>
+          <GlobalTools onStartTour={tour.start} />
+        </div>
         <Routes>
           <Route path="/" element={<Dashboard />} />
           <Route path="/hub" element={<HubPage />} />

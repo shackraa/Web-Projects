@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Breadcrumbs } from "../components/Breadcrumbs";
 import { PageTitle } from "../components/PageTitle";
@@ -129,6 +129,99 @@ function weekdayIsosInRange(startIso: string, endIso: string): string[] {
   });
 }
 
+function FellowCombobox({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (name: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const rootRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const options = useMemo(() => {
+    const ql = query.trim().toLocaleLowerCase("tr");
+    if (!ql) return FELLOWS_10;
+    return FELLOWS_10.filter((n) => n.toLocaleLowerCase("tr").includes(ql));
+  }, [query]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDoc = (e: MouseEvent) => {
+      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onDoc);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDoc);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (open) {
+      setQuery("");
+      requestAnimationFrame(() => inputRef.current?.focus());
+    }
+  }, [open]);
+
+  return (
+    <div className={`ybl-combo ${open ? "open" : ""}`} ref={rootRef}>
+      <button
+        type="button"
+        className="ybl-combo-trigger"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label="Fellow seç"
+        onClick={() => setOpen((v) => !v)}
+      >
+        <span className="ybl-combo-prefix">Fellow:</span>
+        <span className="ybl-combo-value">{value}</span>
+        <span className="ybl-combo-caret" aria-hidden>
+          ▾
+        </span>
+      </button>
+      {open ? (
+        <div className="ybl-combo-pop" role="dialog" aria-label="Fellow ara ve seç">
+          <input
+            ref={inputRef}
+            className="input sm ybl-combo-search"
+            placeholder="Fellow ara…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            aria-label="Fellow ara"
+          />
+          <div className="ybl-fellow-list" role="listbox" aria-label="Fellow seç">
+            {options.map((n) => (
+              <button
+                key={n}
+                type="button"
+                role="option"
+                aria-selected={value === n}
+                className={`ybl-fellow-option ${value === n ? "active" : ""}`}
+                onClick={() => {
+                  onChange(n);
+                  setOpen(false);
+                }}
+              >
+                {n}
+              </button>
+            ))}
+            {options.length === 0 ? (
+              <p className="muted tiny ybl-fellow-empty">Eşleşme yok</p>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export function YenibirliderEmbed() {
   const toast = useToast();
   const [all, setAll] = useState<AllBusy>(() => loadAll());
@@ -150,13 +243,6 @@ export function YenibirliderEmbed() {
   const [picked, setPicked] = useState<string | null>(null);
   const [hoverDay, setHoverDay] = useState<string | null>(null);
   const [rangeAnchor, setRangeAnchor] = useState<string | null>(null);
-  const [fellowQuery, setFellowQuery] = useState("");
-
-  const fellowOptions = useMemo(() => {
-    const ql = fellowQuery.trim().toLocaleLowerCase("tr");
-    if (!ql) return FELLOWS_10;
-    return FELLOWS_10.filter((n) => n.toLocaleLowerCase("tr").includes(ql));
-  }, [fellowQuery]);
 
   useEffect(() => {
     saveAll(all);
@@ -324,58 +410,45 @@ export function YenibirliderEmbed() {
       </div>
 
       <div className="ybl-shell panel" data-tour="ybl-shell">
-        <div className="ybl-topbar">
+        <div className="ybl-topbar" data-ybl-topbar="1">
           <div className="ybl-brand-row">
             <img
               src={`${import.meta.env.BASE_URL}yenibirlider-logo.png`}
               alt="Yenibirlider"
-              width={36}
-              height={36}
+              width={28}
+              height={28}
               onError={(e) => {
                 (e.target as HTMLImageElement).style.display = "none";
               }}
             />
-            <strong>Yenibirlider</strong>
+            <div className="ybl-brand-text">
+              <strong>Yenibirlider</strong>
+              {role === "fellow" ? (
+                <span className="ybl-brand-meta muted tiny">
+                  {fellow}
+                  {universityForFellow(fellow).short !== "—"
+                    ? ` · ${universityForFellow(fellow).short}`
+                    : ""}
+                </span>
+              ) : (
+                <span className="ybl-brand-meta muted tiny">Admin sıcaklık haritası</span>
+              )}
+            </div>
           </div>
           {role === "fellow" ? (
-            <div className="ybl-fellow-pick searchable">
-              <span className="ybl-pick-label">Sen kimsin?</span>
-              <input
-                className="input sm"
-                placeholder="Fellow ara…"
-                value={fellowQuery}
-                onChange={(e) => setFellowQuery(e.target.value)}
-                aria-label="Fellow ara"
-              />
-              <div className="ybl-fellow-list" role="listbox" aria-label="Fellow seç">
-                {fellowOptions.map((n) => (
-                  <button
-                    key={n}
-                    type="button"
-                    role="option"
-                    aria-selected={fellow === n}
-                    className={`ybl-fellow-option ${fellow === n ? "active" : ""}`}
-                    onClick={() => {
-                      setFellow(n);
-                      setRangeAnchor(null);
-                      setFellowQuery("");
-                    }}
-                  >
-                    {n}
-                  </button>
-                ))}
-                {fellowOptions.length === 0 ? (
-                  <p className="muted tiny ybl-fellow-empty">Eşleşme yok</p>
-                ) : null}
-              </div>
-              <p className="muted tiny ybl-fellow-current">
-                Seçili: <strong>{fellow}</strong>
-              </p>
-            </div>
+            <FellowCombobox
+              value={fellow}
+              onChange={(n) => {
+                setFellow(n);
+                setRangeAnchor(null);
+              }}
+            />
           ) : (
-            <div className="ybl-admin-chip">
+            <div className="ybl-admin-chip" aria-label="Admin görünümü">
               <span className="ybl-admin-dot" aria-hidden />
-              {ADMIN_NAME}
+              <span>
+                {ADMIN_NAME} <span className="ybl-admin-role">· Admin</span>
+              </span>
             </div>
           )}
         </div>

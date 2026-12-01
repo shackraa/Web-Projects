@@ -4,6 +4,7 @@ import { Breadcrumbs } from "../components/Breadcrumbs";
 import { PageTitle } from "../components/PageTitle";
 import { FELLOWS_10, MAIL_CHAINS, MAIL_TEMPLATES, PLAN_ITEMS, TOTAL_IDEAL } from "../data/seed";
 import { universityForFellow } from "../data/examWeeks";
+import { mailCountForFellow, mailCountLabel } from "../lib/mailCount";
 import { fillTemplate, fellowsMissing } from "../lib/plan";
 import { barrierRatio, fellowTotal, pctLabel, underBarrier } from "../lib/scoring";
 import { formatTrDate } from "../lib/dates";
@@ -108,6 +109,13 @@ export function MailPage() {
       mailLog.find((m) => m.to.some((t) => t.includes(name) || fellows.find((f) => f.name === name)?.email === t)) ??
       null
     );
+  }, [mailLog, selected, fellows]);
+
+  const selectedSendCount = useMemo(() => {
+    if (selected.length !== 1) return null;
+    const name = selected[0];
+    const email = fellows.find((f) => f.name === name)?.email;
+    return mailCountForFellow(mailLog, name, email);
   }, [mailLog, selected, fellows]);
 
   async function send() {
@@ -306,10 +314,14 @@ export function MailPage() {
         <section className="panel">
           <h2>{mode === "zincir" ? "Zincir seviyesi" : "Şablon"}</h2>
           {selected.length === 1 && (
-            <p className="mail-preview-head muted tiny">
+            <p className="mail-preview-head muted tiny" data-mail-total={selectedSendCount ?? 0}>
               Seçili: <strong className="text-strong">{selected[0]}</strong>
+              {" · "}
+              <strong className="text-strong">
+                Toplam gönderim: {selectedSendCount ?? 0}
+              </strong>
               {lastSentForSelected
-                ? ` · son gönderim ${formatTrDate(lastSentForSelected.at.slice(0, 10))}`
+                ? ` · son ${formatTrDate(lastSentForSelected.at.slice(0, 10))}`
                 : " · henüz gönderim yok"}
             </p>
           )}
@@ -391,13 +403,33 @@ export function MailPage() {
         </section>
       </div>
 
-      <section className="panel mt">
-        <h2>Gönderim logu</h2>
+      <section className="panel mt" data-tour="mail-log">
+        <div className="panel-head">
+          <h2>Gönderim logu</h2>
+          {selected.length === 1 && selectedSendCount != null ? (
+            <p className="muted tiny" data-mail-total={selectedSendCount}>
+              {selected[0]} · Toplam gönderim: {selectedSendCount} ({mailCountLabel(selectedSendCount)})
+            </p>
+          ) : (
+            <p className="muted tiny">Tüm log · {mailLog.length} kayıt</p>
+          )}
+        </div>
         {mailLog.length === 0 ? (
           <p className="muted">Henüz yok.</p>
         ) : (
           <ul className="list">
-            {mailLog.slice(0, 20).map((m) => (
+            {(selected.length === 1
+              ? mailLog.filter((m) => {
+                  const name = selected[0];
+                  const email = fellows.find((f) => f.name === name)?.email;
+                  return m.to.some(
+                    (t) => t === email || t.toLocaleLowerCase("tr").includes(name.toLocaleLowerCase("tr")),
+                  );
+                })
+              : mailLog
+            )
+              .slice(0, 20)
+              .map((m) => (
               <li key={m.id}>
                 <div>
                   <strong>{m.subject}</strong>

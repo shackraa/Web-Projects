@@ -1,4 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 72" role="img" aria-label="LEAD21">
-  <text x="0" y="38" fill="#c62828" font-family="SF Pro Display, -apple-system, BlinkMacSystemFont, Inter Variable, Inter, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="36" font-weight="600" letter-spacing="-1.4">LEAD21</text>
-  <text x="0" y="62" fill="#c9b8a6" font-family="SF Pro Text, -apple-system, BlinkMacSystemFont, Inter Variable, Inter, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11" font-weight="500" letter-spacing="1.6">YENİ BİR LİDER</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 72" role="img" aria-label="LEAD21 Yenibirlider">
+  <defs>
+    <linearGradient id="leadShimmer" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#9e1a22"/>
+      <stop offset="45%" stop-color="#c81e2b"/>
+      <stop offset="70%" stop-color="#ffb347"/>
+      <stop offset="100%" stop-color="#c81e2b"/>
+    </linearGradient>
+  </defs>
+  <text x="0" y="38" fill="url(#leadShimmer)" font-family="SF Pro Display, -apple-system, BlinkMacSystemFont, Inter Variable, Inter, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="36" font-weight="600" letter-spacing="-1.4">LEAD21</text>
+  <text x="0" y="62" fill="#c9b8a6" font-family="SF Pro Text, -apple-system, BlinkMacSystemFont, Inter Variable, Inter, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" letter-spacing="2.2">YENİBİRLİDER</text>
 </svg>

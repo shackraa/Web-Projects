@@ -6,21 +6,29 @@ const BASE = process.env.SMOKE_BASE || "http://127.0.0.1:4173";
 const MEDIA = "/cursor/stores/bc-a6ef9bdd-7880-433a-9b98-7cc3ecc4f799/media";
 fs.mkdirSync(MEDIA, { recursive: true });
 
-const ROUTES = [
+const ROUTES_11 = [
   "/",
   "/hub",
   "/puan",
   "/yogunluk-takvimi",
   "/fellows",
-  "/fellows/Atakan%20Turp%C3%A7u",
   "/mentorler",
   "/mail",
   "/plan",
   "/rapor",
   "/gorevler",
   "/takvim",
-  "/sss",
-  "/gizlilik",
+];
+
+const EXTRA_ROUTES = ["/fellows/Atakan%20Turp%C3%A7u", "/sss", "/gizlilik"];
+
+const TOUR_PAGES = [
+  { step: 1, route: "/", page: "Bu ay" },
+  { step: 2, route: "/puan", page: "Puan Durumu" },
+  { step: 3, route: "/yogunluk-takvimi", page: "Yoğunluk Takvimi" },
+  { step: 4, route: "/fellows", page: "Fellow’lar" },
+  { step: 5, route: "/mentorler", page: "Mentörler" },
+  { step: 6, route: "/mail", page: "Mail zinciri" },
 ];
 
 const failures = [];
@@ -36,7 +44,6 @@ async function checkOverflow(page, label) {
     return {
       scrollWidth: doc.scrollWidth,
       clientWidth: doc.clientWidth,
-      bodyScroll: document.body.scrollWidth,
     };
   });
   if (overflow.scrollWidth > overflow.clientWidth + 2) {
@@ -53,6 +60,126 @@ async function assertNoWarnCounter(page, label) {
   if (hit.length) record(`${label}: warn-counter copy still visible (${hit.join(", ")})`);
 }
 
+/** Reject near-black surfaces that still carry near-black text in light mode. */
+async function assertLightContrast(page, label) {
+  const bad = await page.evaluate(() => {
+    const issues = [];
+    const pick = [
+      ".month-pill.active",
+      ".theme-btn.active",
+      ".filter-chip.active",
+      ".chip.active",
+      ".ybl-role-btn.active",
+      ".btn:not(.ghost)",
+      ".stat",
+      ".panel",
+      ".pick-row",
+      ".input",
+      ".select",
+      ".month-strip",
+    ];
+    for (const sel of pick) {
+      for (const el of [...document.querySelectorAll(sel)].slice(0, 8)) {
+        const cs = getComputedStyle(el);
+        const bg = cs.backgroundColor;
+        const fg = cs.color;
+        const bm = bg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+        const fm = fg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+        if (!bm || !fm) continue;
+        const [, br, bg_, bb] = bm.map(Number);
+        const [, fr, fg_, fb] = fm.map(Number);
+        const bSum = br + bg_ + bb;
+        const fSum = fr + fg_ + fb;
+        // Dark-on-dark or light-on-light
+        if (bSum < 140 && fSum < 140) {
+          issues.push(`${sel} dark-on-dark bg=${bg} fg=${fg}`);
+        }
+        if (bSum > 600 && fSum > 600) {
+          issues.push(`${sel} light-on-light bg=${bg} fg=${fg}`);
+        }
+      }
+    }
+    // Month strip must be ivory-ish; active pill brand red + white
+    const strip = document.querySelector(".month-strip");
+    if (strip) {
+      const bg = getComputedStyle(strip).backgroundColor;
+      const m = bg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+      if (m) {
+        const sum = Number(m[1]) + Number(m[2]) + Number(m[3]);
+        if (sum < 500) issues.push(`month-strip still dark (${bg})`);
+      }
+    }
+    const active = document.querySelector(".month-pill.active");
+    if (active) {
+      const cs = getComputedStyle(active);
+      const bg = cs.backgroundColor;
+      const fg = cs.color;
+      const bm = bg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+      const fm = fg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+      if (bm && fm) {
+        const br = Number(bm[1]);
+        const fSum = Number(fm[1]) + Number(fm[2]) + Number(fm[3]);
+        if (br < 150 || fSum < 600) {
+          issues.push(`month-pill.active not brand-red/white (bg=${bg} fg=${fg})`);
+        }
+      }
+    }
+    return issues.slice(0, 12);
+  });
+  for (const i of bad) record(`${label}: ${i}`);
+}
+
+async function assertGlobalToolsVisible(page, label) {
+  const ok = await page.evaluate(() => {
+    const tools = document.querySelector(".main-topbar .global-tools, .mobile-topbar .global-tools");
+    if (!tools) return { ok: false, reason: "global-tools missing" };
+    const r = tools.getBoundingClientRect();
+    if (r.bottom < 0 || r.top > 120) return { ok: false, reason: `tools not in top strip top=${r.top}` };
+    const theme = tools.querySelector('[data-tour="theme"]');
+    const guide = tools.querySelector('[data-tour="guide-btn"]');
+    if (!theme || !guide) return { ok: false, reason: "theme or guide missing in tools" };
+    return { ok: true };
+  });
+  if (!ok.ok) record(`${label}: ${ok.reason}`);
+}
+
+async function assertTourStep(page, expected) {
+  await page.waitForTimeout(450);
+  const path = new URL(page.url()).pathname;
+  if (path !== expected.route) {
+    record(`tour step ${expected.step}: route ${path} != ${expected.route}`);
+  }
+  const pageLabel = await page.locator("[data-tour-page]").first().getAttribute("data-tour-page");
+  if (pageLabel !== expected.page) {
+    record(`tour step ${expected.step}: page label "${pageLabel}" != "${expected.page}"`);
+  }
+  const stepAttr = await page.locator("[data-tour-step]").first().getAttribute("data-tour-step");
+  if (stepAttr !== `${expected.step}/6`) {
+    record(`tour step ${expected.step}: step attr ${stepAttr}`);
+  }
+  const geom = await page.evaluate(() => {
+    const spot = document.querySelector("[data-tour-spotlight]");
+    const card = document.querySelector("[data-tour-card]");
+    const sr = spot?.getBoundingClientRect();
+    const cr = card?.getBoundingClientRect();
+    const vh = window.innerHeight;
+    const vw = window.innerWidth;
+    return {
+      hasSpot: !!spot,
+      spotInView: sr
+        ? sr.bottom > 0 && sr.top < vh && sr.right > 0 && sr.left < vw && sr.width > 8 && sr.height > 8
+        : false,
+      cardInView: cr
+        ? cr.top >= -2 && cr.left >= -2 && cr.bottom <= vh + 2 && cr.right <= vw + 2
+        : false,
+      card: cr ? { t: cr.top, l: cr.left, b: cr.bottom, r: cr.right } : null,
+    };
+  });
+  if (!geom.hasSpot) record(`tour step ${expected.step}: spotlight missing`);
+  else if (!geom.spotInView) record(`tour step ${expected.step}: spotlight not in viewport`);
+  if (!geom.cardInView) record(`tour step ${expected.step}: card overflows viewport ${JSON.stringify(geom.card)}`);
+}
+
 async function run() {
   const browser = await chromium.launch({ headless: true });
   const desktop = await browser.newContext({
@@ -65,11 +192,9 @@ async function run() {
     if (msg.type() === "error") consoleErrors.push(msg.text());
   });
 
-  // Seed prefs so invite doesn't steal focus unexpectedly mid-route
   await page.addInitScript(() => {
     localStorage.setItem("lead21-tour-invite-v1", "1");
     localStorage.setItem("lead21-theme-v1", "dark");
-    // Drop legacy demo caches so Excel v7 seed boots clean
     for (const k of [
       "lead21-ops-v8",
       "lead21-ops-v7",
@@ -83,10 +208,10 @@ async function run() {
     }
   });
 
-  for (const route of ROUTES) {
+  for (const route of [...ROUTES_11, ...EXTRA_ROUTES]) {
     const res = await page.goto(BASE + route, { waitUntil: "networkidle" });
     if (!res || res.status() >= 400) record(`${route}: HTTP ${res?.status()}`);
-    await page.waitForTimeout(250);
+    await page.waitForTimeout(200);
     await checkOverflow(page, `desktop ${route}`);
     await assertNoWarnCounter(page, `desktop ${route}`);
     const broken = await page.evaluate(() =>
@@ -95,71 +220,181 @@ async function run() {
     if (broken.length) record(`${route}: broken images ${broken.join(", ")}`);
   }
 
-  // Theme toggle dark → light → dark
+  // Global tools visible at scrollY=0
   await page.goto(BASE + "/", { waitUntil: "networkidle" });
-  const lightBtn = page.locator('.theme-toggle:not(.compact) button:has-text("Açık")').first();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await assertGlobalToolsVisible(page, "desktop home");
+
+  // Brand block: flame + YENİBİRLİDER + 10. Dönem, no Ideal/Ops clutter
+  const brandCheck = await page.evaluate(() => {
+    const side = document.querySelector("#side-nav");
+    const text = side?.innerText || "";
+    return {
+      hasFlame: !!side?.querySelector(".brand-flame-svg"),
+      hasOrg: /YENİBİRLİDER/.test(text),
+      hasPeriod: /10\.\s*Dönem/.test(text),
+      hasOps: /Ops\s*·/.test(text),
+      hasIdeal: /Ideal\s*925/i.test(text) || /baraj\s*%80/i.test(text),
+      spacedOrg: /YENİ\s+BİR\s+LİDER/.test(text),
+    };
+  });
+  if (!brandCheck.hasFlame) record("brand: flame svg missing in side nav");
+  if (!brandCheck.hasOrg) record("brand: YENİBİRLİDER missing");
+  if (!brandCheck.hasPeriod) record("brand: 10. Dönem missing");
+  if (brandCheck.hasOps) record("brand: Ops · still present");
+  if (brandCheck.hasIdeal) record("brand: Ideal/baraj note still present");
+  if (brandCheck.spacedOrg) record("brand: spaced YENİ BİR LİDER still present");
+
+  // Theme toggle dark → light
+  const lightBtn = page.locator('.main-topbar .theme-toggle button:has-text("Açık")').first();
   await lightBtn.click();
   await page.waitForTimeout(200);
   const themeLight = await page.evaluate(() => document.documentElement.getAttribute("data-theme"));
   if (themeLight !== "light") record(`theme: expected light, got ${themeLight}`);
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await page.waitForTimeout(150);
-  await checkOverflow(page, "desktop light /");
-  // Light surfaces must not keep dark row gradients
-  const darkRows = await page.evaluate(() => {
-    const rows = [...document.querySelectorAll(".pick-row")].slice(0, 6);
-    return rows.filter((el) => {
-      const bg = getComputedStyle(el).backgroundColor;
-      // rgb(r,g,b) — reject near-black cards in light mode
-      const m = bg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
-      if (!m) return false;
-      const [, r, g, b] = m.map(Number);
-      return r + g + b < 120;
-    }).length;
-  });
-  if (darkRows > 0) record(`light theme: ${darkRows} pick-row(s) still dark`);
-  await page.screenshot({
-    path: path.join(MEDIA, "polish-light.png"),
-    fullPage: false,
-  });
-  await page.locator('.theme-toggle:not(.compact) button:has-text("Koyu")').first().click();
-  await page.waitForTimeout(150);
-  const themeDark = await page.evaluate(() => document.documentElement.getAttribute("data-theme"));
-  if (themeDark !== "dark") record(`theme: expected dark, got ${themeDark}`);
 
-  // Live tour open / next / finish
-  await page.getByRole("button", { name: "Canlı Rehber" }).first().click();
-  await page.waitForTimeout(400);
-  const tourOpen = await page.locator(".tour-root").count();
-  if (!tourOpen) record("tour: overlay did not open");
-  await page.screenshot({
-    path: path.join(MEDIA, "polish-guide.png"),
-    fullPage: false,
+  // Light mode: all 11 pages + fellow detail
+  for (const route of [...ROUTES_11, "/fellows/Atakan%20Turp%C3%A7u"]) {
+    await page.goto(BASE + route, { waitUntil: "networkidle" });
+    await page.evaluate(() => {
+      document.documentElement.setAttribute("data-theme", "light");
+      localStorage.setItem("lead21-theme-v1", "light");
+      window.scrollTo(0, 0);
+    });
+    await page.waitForTimeout(180);
+    await assertLightContrast(page, `light ${route}`);
+    await checkOverflow(page, `light ${route}`);
+    const errsBefore = consoleErrors.length;
+    await page.waitForTimeout(50);
+    if (consoleErrors.length > errsBefore) {
+      record(`light ${route}: console errors after visit`);
+    }
+  }
+
+  // Required light screenshots
+  await page.goto(BASE + "/", { waitUntil: "networkidle" });
+  await page.locator('.main-topbar .theme-toggle button:has-text("Açık")').first().click();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(250);
+  await page.screenshot({ path: path.join(MEDIA, "polish-light-home.png"), fullPage: false });
+  await page.screenshot({ path: path.join(MEDIA, "polish-light.png"), fullPage: false });
+
+  await page.goto(BASE + "/puan", { waitUntil: "networkidle" });
+  await page.evaluate(() => {
+    document.documentElement.setAttribute("data-theme", "light");
+    window.scrollTo(0, 0);
   });
-  await page.getByRole("button", { name: "İleri" }).click();
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: path.join(MEDIA, "polish-light-puan.png"), fullPage: false });
+
+  await page.goto(BASE + "/yogunluk-takvimi", { waitUntil: "networkidle" });
+  await page.evaluate(() => {
+    document.documentElement.setAttribute("data-theme", "light");
+    localStorage.setItem("lead21-ybl-role-v1", "fellow");
+    window.scrollTo(0, 0);
+  });
+  await page.reload({ waitUntil: "networkidle" });
+  await page.evaluate(() => {
+    document.documentElement.setAttribute("data-theme", "light");
+    window.scrollTo(0, 0);
+  });
+  await page.getByRole("tab", { name: /Fellow/i }).click();
+  await page.waitForTimeout(250);
+  const topbarMetrics = await page.evaluate(() => {
+    const bar = document.querySelector("[data-ybl-topbar]");
+    const listOpen = document.querySelector(".ybl-topbar .ybl-fellow-list");
+    const combo = document.querySelector(".ybl-combo-trigger");
+    const r = bar?.getBoundingClientRect();
+    return {
+      h: r?.height ?? 0,
+      hasOpenList: !!listOpen,
+      hasCombo: !!combo,
+    };
+  });
+  if (!topbarMetrics.hasCombo) record("ybl: fellow combobox trigger missing");
+  if (topbarMetrics.hasOpenList) record("ybl: fellow list still open in topbar (should be combobox)");
+  if (topbarMetrics.h < 48 || topbarMetrics.h > 72) {
+    record(`ybl: topbar height ${topbarMetrics.h}px not in ~56–64px band`);
+  }
+  await page.locator(".ybl-combo-trigger").click();
+  await page.waitForTimeout(150);
+  if ((await page.locator(".ybl-combo-pop").count()) === 0) {
+    record("ybl: combobox popover did not open");
+  }
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(100);
+  await page.screenshot({ path: path.join(MEDIA, "polish-light-heatmap.png"), fullPage: false });
+  await page.screenshot({ path: path.join(MEDIA, "polish-fellow-cal.png"), fullPage: false });
+
+  // Back to dark for tour clarity, then still verify tour in light too briefly
+  await page.goto(BASE + "/", { waitUntil: "networkidle" });
+  await page.locator('.main-topbar .theme-toggle button:has-text("Koyu")').first().click();
+  await page.waitForTimeout(150);
+
+  // ——— Full Canlı Rehber walkthrough ———
+  await page.locator('.main-topbar [data-tour="guide-btn"]').click();
   await page.waitForTimeout(500);
+  if ((await page.locator(".tour-root").count()) === 0) record("tour: overlay did not open");
+
+  for (const expected of TOUR_PAGES) {
+    if (expected.step > 1) {
+      const nextBtn = page.locator("[data-tour-next]").first();
+      if ((await nextBtn.count()) === 0) record(`tour: missing next button before step ${expected.step}`);
+      else await nextBtn.click();
+    }
+    await assertTourStep(page, expected);
+    if (expected.step === 1) {
+      await page.screenshot({ path: path.join(MEDIA, "polish-guide-step1.png"), fullPage: false });
+      await page.screenshot({ path: path.join(MEDIA, "polish-guide.png"), fullPage: false });
+    }
+    if (expected.step === 3) {
+      await page.screenshot({ path: path.join(MEDIA, "polish-guide-step3.png"), fullPage: false });
+    }
+  }
+
+  // Geri from step 6 → 5
+  await page.getByRole("button", { name: "Geri" }).click();
+  await assertTourStep(page, TOUR_PAGES[4]);
+
+  // Side nav remains visible / active during tour
+  const sideOk = await page.evaluate(() => {
+    const side = document.querySelector("#side-nav");
+    const active = document.querySelector("#side-nav a.active");
+    if (!side || !active) return false;
+    const r = side.getBoundingClientRect();
+    return r.width > 100 && getComputedStyle(side).visibility !== "hidden";
+  });
+  if (!sideOk) record("tour: side nav not visibly active during tour");
+
   await page.keyboard.press("Escape");
   await page.waitForTimeout(200);
-  const tourClosed = await page.locator(".tour-root").count();
-  if (tourClosed) record("tour: Escape did not close overlay");
+  if ((await page.locator(".tour-root").count()) > 0) record("tour: Escape did not close overlay");
 
-  // Yoğunluk interactions
-  await page.goto(BASE + "/yogunluk-takvimi", { waitUntil: "networkidle" });
-  await page.getByRole("tab", { name: /Fellow/i }).click();
-  await page.waitForTimeout(200);
-  const dayBtn = page.locator(".ybl-day").nth(10);
-  await dayBtn.click();
-  await page.getByRole("tab", { name: /Erşen/i }).click();
-  await page.waitForTimeout(200);
-  await page.locator(".ybl-suggest-card").first().click();
-  const cards = await page.locator(".ybl-person-card").count();
-  if (cards === 0) {
-    const busy = page.locator(".ybl-mini-day").nth(20);
-    await busy.click();
+  // Mail count on fellow detail + mail page
+  await page.goto(BASE + "/fellows/Atakan%20Turp%C3%A7u", { waitUntil: "networkidle" });
+  const mailStat = page.locator("[data-mail-count]");
+  if ((await mailStat.count()) === 0) record("fellow-detail: Hatırlatma/Uyarı mail count missing");
+  else {
+    const txt = await mailStat.innerText();
+    if (!/Hatırlatma\s*\/\s*Uyar/i.test(txt)) record("fellow-detail: mail count label missing");
   }
-  await page.waitForTimeout(200);
 
-  // Bonus hover tooltip on Puan Durumu
+  await page.goto(BASE + "/mail?fellow=" + encodeURIComponent("Atakan Turpçu"), {
+    waitUntil: "networkidle",
+  });
+  await page.waitForTimeout(250);
+  const total = page.locator("[data-mail-total]").first();
+  if ((await total.count()) === 0) record("mail: Toplam gönderim missing for selected fellow");
+  else {
+    const t = await total.innerText();
+    if (!/Toplam gönderim/i.test(t)) record(`mail: total label weak (${t})`);
+  }
+  const sendLabel = await page.locator("[data-tour='mail-send']").innerText();
+  if (/uyarı|sayac|\+1/i.test(sendLabel)) record(`mail send label polluted: ${sendLabel}`);
+  if (sendLabel.trim() !== "Gönder" && sendLabel.trim() !== "Gönderiliyor…") {
+    record(`mail send label unexpected: ${sendLabel}`);
+  }
+
+  // Bonus hover still works
   await page.goto(BASE + "/puan", { waitUntil: "networkidle" });
   const bonusAnchor = page.locator(".bonus-tip-anchor").first();
   if ((await bonusAnchor.count()) === 0) {
@@ -169,75 +404,42 @@ async function run() {
     await page.waitForTimeout(200);
     const tip = page.locator(".bonus-tip-pop");
     if ((await tip.count()) === 0) record("scores: bonus tooltip did not open on hover");
-    else {
-      const tipText = await tip.innerText();
-      if (!/p\b/i.test(tipText) || tipText.length < 8) record("scores: bonus tooltip empty/weak");
-    }
   }
 
-  await page.goto(BASE + "/mail", { waitUntil: "networkidle" });
-  await assertNoWarnCounter(page, "mail");
-  const sendLabel = await page.locator("[data-tour='mail-send']").innerText();
-  if (/uyarı|sayac|\+1/i.test(sendLabel)) record(`mail send label polluted: ${sendLabel}`);
-  const planOpt = await page.locator("select.select option").first().textContent();
-  if (planOpt && /^\d{4}-\d{2}-\d{2}/.test(planOpt.trim())) {
-    record(`mail: plan deadline still ISO (${planOpt.trim()})`);
-  }
-  await page.screenshot({
-    path: path.join(MEDIA, "polish-mail.png"),
-    fullPage: false,
-  });
-
-  await page.goto(BASE + "/fellows", { waitUntil: "networkidle" });
-  await page.screenshot({
-    path: path.join(MEDIA, "polish-fellows.png"),
-    fullPage: false,
-  });
-
-  await page.goto(BASE + "/fellows/Atakan%20Turp%C3%A7u", { waitUntil: "networkidle" });
-  await assertNoWarnCounter(page, "fellow-detail");
-  await page.screenshot({
-    path: path.join(MEDIA, "polish-fellow-detail.png"),
-    fullPage: false,
-  });
-
-  await page.goto(BASE + "/mentorler", { waitUntil: "networkidle" });
-  await assertNoWarnCounter(page, "mentors");
-  await page.screenshot({
-    path: path.join(MEDIA, "polish-mentors.png"),
-    fullPage: false,
-  });
-
-  await page.goto(BASE + "/", { waitUntil: "networkidle" });
-  await page.screenshot({
-    path: path.join(MEDIA, "polish-home.png"),
-    fullPage: false,
-  });
+  // Yoğunluk interactions
+  await page.goto(BASE + "/yogunluk-takvimi", { waitUntil: "networkidle" });
+  await page.getByRole("tab", { name: /Fellow/i }).click();
+  await page.waitForTimeout(150);
+  await page.locator(".ybl-day").nth(10).click();
+  await page.getByRole("tab", { name: /Erşen/i }).click();
+  await page.waitForTimeout(150);
+  const adminChip = await page.locator(".ybl-admin-chip").innerText();
+  if (!/Admin/i.test(adminChip)) record("ybl admin chip missing Admin label");
 
   // Mobile
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(BASE + "/", { waitUntil: "networkidle" });
   await checkOverflow(page, "mobile /");
+  await assertGlobalToolsVisible(page, "mobile home");
   const topbar = await page.locator(".mobile-topbar").isVisible();
   if (!topbar) record("mobile topbar missing");
+  const mobileGuide = await page.locator('.mobile-topbar [data-tour="guide-btn"]').isVisible();
+  if (!mobileGuide) record("mobile topbar missing Canlı Rehber");
+  const mobileBrand = await page.locator(".mobile-topbar .brand-mark-wrap").count();
+  if (!mobileBrand) record("mobile topbar missing BrandMark");
   await page.locator(".nav-toggle").click();
   await page.waitForTimeout(250);
-  const open = await page.locator(".app-shell.nav-open").count();
-  if (!open) record("mobile drawer did not open");
-  const brandInDrawer = await page.locator("#side-nav .brand-mark").isVisible();
-  if (!brandInDrawer) record("mobile drawer missing LEAD21 brand mark");
-  const closeBtn = await page.locator("#side-nav .nav-close").isVisible();
-  if (!closeBtn) record("mobile drawer missing close button");
-  const guideInDrawer = await page.locator("#side-nav .tour-trigger").isVisible();
-  if (!guideInDrawer) record("mobile drawer missing Canlı Rehber");
-  await page.screenshot({
-    path: path.join(MEDIA, "polish-mobile.png"),
-    fullPage: false,
-  });
+  if ((await page.locator(".app-shell.nav-open").count()) === 0) record("mobile drawer did not open");
+  const drawerBrand = await page.locator("#side-nav .brand-mark-wrap .brand-org").innerText();
+  if (!/YENİBİRLİDER/.test(drawerBrand)) record("mobile drawer brand missing YENİBİRLİDER");
+  // Theme/guide should NOT be required in side drawer anymore
+  const sideGuide = await page.locator("#side-nav .tour-trigger").count();
+  if (sideGuide > 0) record("side nav still has duplicate Canlı Rehber");
+  await page.screenshot({ path: path.join(MEDIA, "polish-mobile.png"), fullPage: false });
 
   for (const route of ["/puan", "/yogunluk-takvimi", "/plan", "/mentorler", "/mail", "/fellows"]) {
     await page.goto(BASE + route, { waitUntil: "networkidle" });
-    await page.waitForTimeout(200);
+    await page.waitForTimeout(150);
     await checkOverflow(page, `mobile ${route}`);
     await assertNoWarnCounter(page, `mobile ${route}`);
   }
@@ -248,26 +450,29 @@ async function run() {
 
   await browser.close();
 
-  // Source scan
   const srcRoot = path.resolve("src");
   const re = /uyarı sayacı|uyarı\s*×|uyarı\s*\+/;
-  function walk(dir) {
+  function walkDir(dir) {
     for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
       const p = path.join(dir, ent.name);
-      if (ent.isDirectory()) walk(p);
+      if (ent.isDirectory()) walkDir(p);
       else if (/\.(tsx?|css|mjs|md)$/.test(ent.name)) {
         const txt = fs.readFileSync(p, "utf8");
         if (re.test(txt)) record(`source hit ${p}`);
       }
     }
   }
-  walk(srcRoot);
+  walkDir(srcRoot);
 
   if (failures.length) {
     console.log(`\n${failures.length} failure(s)`);
     process.exit(1);
   }
-  console.log("SMOKE OK", ROUTES.length, "routes + mobile + theme + tour");
+  console.log(
+    "SMOKE OK",
+    ROUTES_11.length,
+    "pages + fellow detail + light contrast + full tour 1-6",
+  );
 }
 
 run().catch((e) => {

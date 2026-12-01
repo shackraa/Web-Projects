@@ -17,6 +17,7 @@ import {
   type StageStatus,
 } from "../data/seed";
 import { fellowIssues, healthLabel, moduleSnapshot } from "../lib/modules";
+import { mailCountForFellow, mailCountLabel } from "../lib/mailCount";
 import { fellowCompletion } from "../lib/plan";
 import {
   barrierRatio,
@@ -52,12 +53,14 @@ export function FellowDetail() {
     setStageStatus,
     mentors,
     setMentorStatus,
+    mailLog,
   } = useStore();
   const meta = fellows.find((f) => f.name === fellowName);
   const row = scores[fellowName] ?? {};
   const tot = fellowTotal(row, bonuses, fellowName);
   const low = underBarrier(tot);
   const fellowBonuses = bonuses.filter((b) => b.fellow === fellowName);
+  const mailCount = mailCountForFellow(mailLog, fellowName, meta?.email);
   const comp = fellowCompletion(activities, fellowName);
   const issues = fellowIssues(fellowName, stages);
   const modules = useMemo(
@@ -234,6 +237,15 @@ export function FellowDetail() {
             {activeExams.length ? " · sınavda" : ""}
           </span>
         </div>
+        <Link
+          className="stat mail-count-stat"
+          to={`/mail?fellow=${encodeURIComponent(fellowName)}`}
+          data-mail-count={mailCount}
+        >
+          <span className="stat-label">Hatırlatma / Uyarı</span>
+          <strong className={mailCount > 0 ? "warn" : undefined}>{mailCount}</strong>
+          <span className="stat-meta muted tiny">{mailCountLabel(mailCount)}</span>
+        </Link>
       </div>
 
       {issues.length > 0 && (

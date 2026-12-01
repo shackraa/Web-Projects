@@ -130,7 +130,7 @@ export function MentorsPage() {
           </button>
         </p>
       ) : (
-        <div className="table-wrap">
+        <div className="table-wrap" data-tour="mentors-table">
           <table className="table mentors-table">
             <thead>
               <tr>
