@@ -279,26 +279,63 @@ async function run() {
   await page.screenshot({ path: path.join(MEDIA, "polish-light.png"), fullPage: false });
 
   await page.goto(BASE + "/puan", { waitUntil: "networkidle" });
-  await page.evaluate(() => {
-    document.documentElement.setAttribute("data-theme", "light");
-    window.scrollTo(0, 0);
-  });
-  await page.waitForTimeout(200);
+  await page.locator('.main-topbar .theme-toggle button:has-text("Açık")').first().click();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(250);
+  const puanTheme = await page.evaluate(() => ({
+    attr: document.documentElement.getAttribute("data-theme"),
+    active: document.querySelector(".main-topbar .theme-btn.active")?.textContent?.trim(),
+    wrapBg: getComputedStyle(document.querySelector(".table-wrap")).backgroundColor,
+    monoFg: getComputedStyle(document.querySelector(".table td.mono")).color,
+  }));
+  if (puanTheme.attr !== "light") record(`puan screenshot: theme attr ${puanTheme.attr}`);
+  if (puanTheme.active !== "Açık") record(`puan screenshot: active theme btn "${puanTheme.active}"`);
+  {
+    const m = puanTheme.wrapBg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+    if (m && Number(m[1]) + Number(m[2]) + Number(m[3]) < 500) {
+      record(`puan: table-wrap still dark (${puanTheme.wrapBg})`);
+    }
+  }
   await page.screenshot({ path: path.join(MEDIA, "polish-light-puan.png"), fullPage: false });
 
   await page.goto(BASE + "/yogunluk-takvimi", { waitUntil: "networkidle" });
-  await page.evaluate(() => {
-    document.documentElement.setAttribute("data-theme", "light");
-    localStorage.setItem("lead21-ybl-role-v1", "fellow");
-    window.scrollTo(0, 0);
-  });
+  await page.evaluate(() => localStorage.setItem("lead21-ybl-role-v1", "fellow"));
   await page.reload({ waitUntil: "networkidle" });
-  await page.evaluate(() => {
-    document.documentElement.setAttribute("data-theme", "light");
-    window.scrollTo(0, 0);
-  });
+  await page.locator('.main-topbar .theme-toggle button:has-text("Açık")').first().click();
+  await page.evaluate(() => window.scrollTo(0, 0));
   await page.getByRole("tab", { name: /Fellow/i }).click();
   await page.waitForTimeout(250);
+  const heatTheme = await page.evaluate(() => {
+    const activeBtn = document.querySelector(".main-topbar .theme-btn.active")?.textContent?.trim();
+    const chip = document.querySelector(".ybl-date-chip");
+    const onDay = document.querySelector(".ybl-day.on");
+    const sub = document.querySelector(".ybl-role-btn.active .ybl-role-sub");
+    return {
+      activeBtn,
+      chipBg: chip ? getComputedStyle(chip).backgroundColor : null,
+      chipFg: chip ? getComputedStyle(chip).color : null,
+      onBg: onDay ? getComputedStyle(onDay).backgroundColor : null,
+      onFg: onDay ? getComputedStyle(onDay).color : null,
+      subFg: sub ? getComputedStyle(sub).color : null,
+    };
+  });
+  if (heatTheme.activeBtn !== "Açık") record(`heatmap screenshot: active theme btn "${heatTheme.activeBtn}"`);
+  if (heatTheme.chipBg) {
+    const m = heatTheme.chipBg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+    if (m && Number(m[1]) + Number(m[2]) + Number(m[3]) < 400) {
+      record(`heatmap: date chip still dark (${heatTheme.chipBg})`);
+    }
+  }
+  if (heatTheme.onBg) {
+    const m = heatTheme.onBg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+    if (m && Number(m[1]) < 150) record(`heatmap: marked day not crimson (${heatTheme.onBg})`);
+  }
+  if (heatTheme.subFg) {
+    const m = heatTheme.subFg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+    if (m && Number(m[1]) + Number(m[2]) + Number(m[3]) < 500) {
+      record(`heatmap: active Fellow sub still dark (${heatTheme.subFg})`);
+    }
+  }
   const topbarMetrics = await page.evaluate(() => {
     const bar = document.querySelector("[data-ybl-topbar]");
     const listOpen = document.querySelector(".ybl-topbar .ybl-fellow-list");

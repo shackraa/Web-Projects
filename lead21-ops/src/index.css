@@ -1166,7 +1166,7 @@ h3.subh,
   -webkit-overflow-scrolling: touch;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: rgba(16, 14, 12, 0.88);
+  background: var(--surface);
   box-shadow: var(--specular);
 }
 
@@ -2554,6 +2554,12 @@ h3.subh,
   letter-spacing: -0.011em;
   color: var(--muted);
 }
+.ybl-role-btn.active .ybl-role-sub {
+  color: rgba(255, 255, 255, 0.88);
+}
+.ybl-role-btn.active .ybl-role-title {
+  color: #ffffff;
+}
 .ybl-embed .ybl-shell {
   padding: 0;
   overflow: visible;
@@ -2781,7 +2787,7 @@ h3.subh,
   padding: 0.2rem 0.4rem;
   border: 1px solid var(--line);
   border-radius: 3px;
-  background: #1a1613;
+  background: var(--surface-2);
   color: var(--text);
 }
 .ybl-exam-block {
@@ -3674,13 +3680,45 @@ html[data-theme="light"] .name-link:hover {
   color: var(--text);
 }
 
+html[data-theme="light"] .table-wrap,
+html[data-theme="light"] .table-wrap.scroll-x {
+  background: #ffffff;
+  border-color: rgba(24, 18, 18, 0.1);
+}
+
+html[data-theme="light"] .table {
+  color: #181313;
+  background: #ffffff;
+}
+
 html[data-theme="light"] .table th {
-  background: var(--table-head-bg);
-  color: var(--muted);
+  background: #faf9f8;
+  color: #5a504c;
+}
+
+html[data-theme="light"] .table tbody tr {
+  background: #ffffff;
+}
+
+html[data-theme="light"] .table tbody tr:nth-child(even) {
+  background: #faf9f8;
 }
 
 html[data-theme="light"] .table tbody tr:hover {
-  background: rgba(24, 18, 18, 0.035);
+  background: rgba(200, 30, 43, 0.04);
+}
+
+html[data-theme="light"] .table td,
+html[data-theme="light"] .table td.mono,
+html[data-theme="light"] .table .mono {
+  color: #181313;
+  border-bottom-color: rgba(24, 18, 18, 0.08);
+}
+
+html[data-theme="light"] .table .input.cell {
+  background: #ffffff;
+  color: #181313;
+  border-color: rgba(24, 18, 18, 0.12);
 }
 
 html[data-theme="light"] .score-bar {
@@ -3745,6 +3783,28 @@ html[data-theme="light"] .tour-map-btn.active {
   background: #c81e2b !important;
   color: #ffffff !important;
   border-color: #c81e2b;
+}
+
+html[data-theme="light"] .ybl-role-btn.active .ybl-role-title,
+html[data-theme="light"] .ybl-role-btn.active .ybl-role-sub {
+  color: rgba(255, 255, 255, 0.92) !important;
+}
+
+html[data-theme="light"] .ybl-date-chip {
+  background: #f4ebe8;
+  color: #181313;
+  border-color: rgba(200, 30, 43, 0.18);
+}
+
+html[data-theme="light"] .ybl-day.on {
+  background: #c81e2b !important;
+  color: #ffffff !important;
+  border-color: #a81824 !important;
+}
+
+html[data-theme="light"] .ybl-day.on:hover {
+  background: #b91c28 !important;
+  color: #ffffff !important;
 }
 
 html[data-theme="light"] .ybl-role-gate {

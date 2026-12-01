@@ -4,6 +4,7 @@ import { BrandMark } from "./components/BrandMark";
 import { LiveTourOverlay, TourInvite, useLiveTour } from "./components/LiveTour";
 import { ThemeToggle } from "./components/ThemeToggle";
 import { ToastProvider, useToast } from "./components/Toast";
+import { PERIOD } from "./data/seed";
 import { applyTheme, readTheme } from "./lib/theme";
 import { CalendarPage } from "./pages/Calendar";
 import { Dashboard } from "./pages/Dashboard";
@@ -202,7 +203,7 @@ function Shell() {
 
       <main className="main">
         <div className="main-topbar desktop-only">
-          <p className="main-topbar-hint muted tiny">LEAD21 Ops</p>
+          <p className="main-topbar-hint muted tiny">LEAD21 · {PERIOD.name}</p>
           <GlobalTools onStartTour={tour.start} />
         </div>
         <Routes>
