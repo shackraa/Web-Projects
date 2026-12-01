@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { PERIOD, TOTAL_IDEAL } from "./data/seed";
 import { CalendarPage } from "./pages/Calendar";
@@ -15,6 +16,7 @@ import { Scores } from "./pages/Scores";
 import { Tasks } from "./pages/Tasks";
 import { YearPlan } from "./pages/YearPlan";
 import { YenibirliderEmbed } from "./pages/YenibirliderEmbed";
+import { ToastProvider, useToast } from "./components/Toast";
 import { useStore } from "./state";
 
 /** Sol menü etiketi = sayfa h1 ile birebir örtüşür */
@@ -49,7 +51,10 @@ function StickyCta() {
   if (pathname.startsWith("/fellows/")) {
     return (
       <div className="sticky-cta" aria-label="Hızlı aksiyon">
-        <NavLink className="btn" to={`/mail?fellow=${encodeURIComponent(decodeURIComponent(pathname.split("/").pop() || ""))}`}>
+        <NavLink
+          className="btn"
+          to={`/mail?fellow=${encodeURIComponent(decodeURIComponent(pathname.split("/").pop() || ""))}`}
+        >
           Mail yaz
         </NavLink>
         <NavLink className="btn ghost" to="/fellows">
@@ -70,13 +75,56 @@ function StickyCta() {
   );
 }
 
-export default function App() {
+function Shell() {
   const { resetDemo } = useStore();
+  const toast = useToast();
+  const { pathname } = useLocation();
+  const [navOpen, setNavOpen] = useState(false);
+
+  useEffect(() => {
+    setNavOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    document.body.classList.toggle("nav-lock", navOpen);
+    return () => document.body.classList.remove("nav-lock");
+  }, [navOpen]);
 
   return (
-    <div className="app-shell">
-      <aside className="side">
-        <NavLink to="/" className="brand-block" end>
+    <div className={`app-shell ${navOpen ? "nav-open" : ""}`}>
+      <header className="mobile-topbar">
+        <button
+          type="button"
+          className="nav-toggle"
+          aria-expanded={navOpen}
+          aria-controls="side-nav"
+          onClick={() => setNavOpen((v) => !v)}
+        >
+          <span className="nav-toggle-bars" aria-hidden />
+          Menü
+        </button>
+        <NavLink to="/" className="mobile-brand" end>
+          <img
+            src={`${import.meta.env.BASE_URL}lead21-mark.svg`}
+            alt="LEAD21"
+            width={112}
+            height={28}
+          />
+        </NavLink>
+        <span className="mobile-period">{PERIOD.name}</span>
+      </header>
+
+      {navOpen ? (
+        <button
+          type="button"
+          className="nav-backdrop"
+          aria-label="Menüyü kapat"
+          onClick={() => setNavOpen(false)}
+        />
+      ) : null}
+
+      <aside className="side" id="side-nav">
+        <NavLink to="/" className="brand-block desktop-only" end>
           <img
             className="brand-mark"
             src={`${import.meta.env.BASE_URL}lead21-mark.svg`}
@@ -86,9 +134,7 @@ export default function App() {
           />
           <span className="brand-sub">Ops · {PERIOD.name}</span>
         </NavLink>
-        <p className="side-note">
-          Ideal {TOTAL_IDEAL} · baraj %80
-        </p>
+        <p className="side-note">Ideal {TOTAL_IDEAL} · baraj %80</p>
         <nav className="nav">
           {NAV.map((n) => (
             <NavLink
@@ -105,7 +151,10 @@ export default function App() {
           type="button"
           className="btn ghost reset"
           onClick={() => {
-            if (window.confirm("Demo veriyi sıfırlamak istediğine emin misin?")) resetDemo();
+            if (window.confirm("Demo veriyi sıfırlamak istediğine emin misin?")) {
+              resetDemo();
+              toast.push("Demo veri sıfırlandı");
+            }
           }}
         >
           Demo veriyi sıfırla
@@ -116,11 +165,11 @@ export default function App() {
           <NavLink to="/gizlilik">Gizlilik</NavLink>
         </p>
       </aside>
+
       <main className="main">
         <Routes>
           <Route path="/" element={<Dashboard />} />
           <Route path="/hub" element={<HubPage />} />
-          {/* Eski yanlış rota: puan adıyla takvime gidiyordu → gerçek puan tablosu */}
           <Route path="/ybl-puan" element={<Navigate to="/puan" replace />} />
           <Route path="/yogunluk-takvimi" element={<YenibirliderEmbed />} />
           <Route path="/musaitlik-takvimi" element={<Navigate to="/yogunluk-takvimi" replace />} />
@@ -140,5 +189,13 @@ export default function App() {
       </main>
       <StickyCta />
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <ToastProvider>
+      <Shell />
+    </ToastProvider>
   );
 }

@@ -134,14 +134,14 @@ export function MailPage() {
       }
       if (sendMode === "gonderildi") {
         setMsgTone("ok");
-        setMsg(`${payloads.length} mail gönderildi. Uyarı dozu +1.`);
+        setMsg(`${payloads.length} mail gönderildi. Uyarı sayacı +1.`);
       } else if (sendMode === "hata") {
         setMsgTone("danger");
         setMsg(`Gönderim hatası: ${data.detail ?? res.status}`);
       } else {
         setMsgTone("warn");
         setMsg(
-          `${payloads.length} mail örnek moda kaydedildi (Resend bağlı değil). Doz yine +1 — gerçek gönderim için secret ekle.`,
+          `${payloads.length} mail örnek moda kaydedildi. Uyarı sayacı +1 (canlı gönderim kapalı).`,
         );
       }
     } catch (e) {
@@ -157,7 +157,7 @@ export function MailPage() {
         bumpWarn(p.name);
       }
       setMsgTone("warn");
-      setMsg("API yok — örnek log kaydedildi. Resend bağlanınca gerçek gönderim açılır.");
+      setMsg("Örnek log kaydedildi — canlı gönderim şu an kapalı.");
     } finally {
       setBusy(false);
     }
@@ -169,11 +169,10 @@ export function MailPage() {
       <Breadcrumbs items={[{ label: "Bu ay", to: "/" }, { label: "Mail zinciri" }]} />
       <header className="page-head">
         <div>
-          <p className="eyebrow">İletişim</p>
           <h1>Mail zinciri</h1>
           <p className="lede">
-            Nazik → net → disiplin. “Uyarı ×N” = bu fellow’a kaç kez müdahale maili
-            gitti; her gönderimde +1.
+            Şimdi: alıcıları seç, seviyeyi belirle, gönder (veya panoya kopyala). “Uyarı ×N” =
+            bu fellow’a kaç kez müdahale maili gitti.
           </p>
         </div>
         <div className="toolbar">

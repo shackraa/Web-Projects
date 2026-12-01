@@ -1,8 +1,13 @@
 import { useMemo, useState } from "react";
+import { Breadcrumbs } from "../components/Breadcrumbs";
+import { PageTitle } from "../components/PageTitle";
+import { useToast } from "../components/Toast";
 import type { TaskStatus } from "../data/seed";
+import { formatTrDate } from "../lib/dates";
 import { useStore } from "../state";
 
 export function Tasks() {
+  const toast = useToast();
   const { tasks, setTaskStatus, addTask } = useStore();
   const [filter, setFilter] = useState<"hepsi" | TaskStatus>("hepsi");
   const [title, setTitle] = useState("");
@@ -21,11 +26,13 @@ export function Tasks() {
 
   return (
     <div className="page">
+      <PageTitle title="Görevler" />
+      <Breadcrumbs items={[{ label: "Bu ay", to: "/" }, { label: "Görevler" }]} />
       <header className="page-head">
         <div>
           <h1>Görevler</h1>
           <p className="lede">
-            Deadline + durum (yapılmadı / gecikti / yapıldı). Geciken:{" "}
+            Şimdi: gecikenleri kapat. Deadline + durum. Geciken:{" "}
             <strong className="warn">{overdueCount}</strong>
           </p>
         </div>
@@ -50,11 +57,15 @@ export function Tasks() {
           className="form-row"
           onSubmit={(e) => {
             e.preventDefault();
-            if (!title.trim() || !due) return;
+            if (!title.trim() || !due) {
+              toast.push("Başlık ve tarih gerekli", "warn");
+              return;
+            }
             const status: TaskStatus = due < today ? "gecikti" : "yapilmadi";
             addTask({ title: title.trim(), due, status, kind });
             setTitle("");
             setDue("");
+            toast.push("Görev eklendi");
           }}
         >
           <input
@@ -86,14 +97,17 @@ export function Tasks() {
             <div>
               <strong>{t.title}</strong>
               <span className="muted block">
-                {t.due} · {t.kind}
+                {formatTrDate(t.due)} · {t.kind}
                 {t.note ? ` · ${t.note}` : ""}
               </span>
             </div>
             <select
               className="select sm"
               value={t.status}
-              onChange={(e) => setTaskStatus(t.id, e.target.value as TaskStatus)}
+              onChange={(e) => {
+                setTaskStatus(t.id, e.target.value as TaskStatus);
+                toast.push("Durum güncellendi");
+              }}
             >
               <option value="yapilmadi">yapılmadı</option>
               <option value="gecikti">gecikti</option>

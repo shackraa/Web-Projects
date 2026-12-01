@@ -21,6 +21,7 @@ import {
   teamAverage,
   underBarrier,
 } from "../lib/scoring";
+import { formatTrDate } from "../lib/dates";
 import { useStore } from "../state";
 
 const KIND_LABEL: Record<string, string> = {
@@ -155,10 +156,10 @@ export function Dashboard() {
         {upcoming.length > 0 && (
           <ul className="list compact mt">
             {upcoming.map((d) => (
-              <li key={d.id}>
-                <Link to="/takvim">
+              <li key={d.id} className="upcoming-row">
+                <Link to="/takvim" className="upcoming-main">
                   <strong className="pick-name">{d.title}</strong>
-                  <i className="muted"> · {d.date}</i>
+                  <span className="muted tiny block">{formatTrDate(d.date)}</span>
                 </Link>
                 <span className="badge">{d.kind}</span>
               </li>
@@ -177,9 +178,18 @@ export function Dashboard() {
             <p className="muted">Şu an kritik müdahale yok.</p>
           ) : (
             <ul className="pick-list">
-              {interventions.slice(0, 12).map((i) => {
+              {(() => {
+                const seen = new Set<string>();
+                const unique = interventions.filter((i) => {
+                  if (seen.has(i.fellow)) return false;
+                  seen.add(i.fellow);
+                  return true;
+                });
+                return unique.slice(0, 12);
+              })().map((i) => {
                 const uni = universityForFellow(i.fellow);
                 const examHit = windowsInMonth(uni, month).length > 0;
+                const extra = interventions.filter((x) => x.fellow === i.fellow).length - 1;
                 return (
                 <li key={i.id} className={`pick-row ${examHit ? "exam-risk" : ""}`}>
                   <Link
@@ -189,6 +199,7 @@ export function Dashboard() {
                     <span className="pick-name">{i.fellow}</span>
                     <span className="muted block tiny">
                       {i.reason} · {i.detail}
+                      {extra > 0 ? ` · +${extra} konu daha` : ""}
                       {i.dose > 0 ? ` · uyarı ×${i.dose}` : ""}
                       {examHit ? ` · ${uni.short} sınav ayı` : ""}
                     </span>

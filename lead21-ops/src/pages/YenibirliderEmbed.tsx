@@ -2,17 +2,14 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Breadcrumbs } from "../components/Breadcrumbs";
 import { PageTitle } from "../components/PageTitle";
+import { useToast } from "../components/Toast";
 import { FELLOWS_10 } from "../data/seed";
 import {
   formatExamRange,
   universityForFellow,
   windowsActiveOn,
 } from "../data/examWeeks";
-
-/**
- * Yoğunluk Takvimi — kişi başı müsaitlik işaretleme + Erşen İkibudak admin sıcaklık haritası.
- * Tasarım: nextlevelbuilder/ui-ux-pro-max-skill + LEAD21 / Yenibirlider marka dili.
- */
+import { formatTrDate } from "../lib/dates";
 
 const STORE_KEY = "lead21-ybl-busy-v2";
 const ROLE_KEY = "lead21-ybl-role-v1";
@@ -33,7 +30,6 @@ const MONTHS = [
   "Aralık",
 ];
 const DOW = ["Pt", "Sa", "Ça", "Pe", "Cu", "Ct", "Pa"];
-
 const ADMIN_NAME = "Erşen İkibudak";
 
 type BusyMap = Record<string, boolean>;
@@ -47,9 +43,8 @@ type HeatLevel = {
   fg: string;
 };
 
-/** Yoğunluk kademeleri — lejand + hücre rengi (kırmızı palet, skill: legend + semantic tokens) */
 const HEAT_LEVELS: HeatLevel[] = [
-  { max: 0, label: "Boş", color: "#161412", fg: "#6b6560" },
+  { max: 0, label: "Boş", color: "#161412", fg: "#c4b8ab" },
   { max: 2, label: "1–2", color: "#3a1414", fg: "#f2ebe3" },
   { max: 5, label: "3–5", color: "#6b1c1c", fg: "#fff" },
   { max: 10, label: "6–10", color: "#9e2424", fg: "#fff" },
@@ -81,7 +76,6 @@ function saveAll(data: AllBusy) {
   }
 }
 
-/** Demo seed: sınav haftalarına yakın günler + hafif çeşitlilik */
 function seedBusy(): AllBusy {
   const out: AllBusy = {};
   for (const name of FELLOWS_10) {
@@ -96,7 +90,6 @@ function seedBusy(): AllBusy {
         if ((name.length + d.getDate()) % 3 !== 0) busy[iso] = true;
       }
     }
-    // birkaç rastgele yoğun gün (sınav dışı)
     for (let i = 0; i < 4; i++) {
       const m = ((name.length + i * 3) % 10) + 1;
       const day = ((name.charCodeAt(0) + i * 5) % 24) + 1;
@@ -129,12 +122,15 @@ function isoBetween(a: string, b: string): string[] {
   return out;
 }
 
-function formatTrDate(iso: string): string {
-  const [y, m, d] = iso.split("-");
-  return `${d}.${m}.${y}`;
+function weekdayIsosInRange(startIso: string, endIso: string): string[] {
+  return isoBetween(startIso, endIso).filter((iso) => {
+    const day = new Date(iso + "T12:00:00").getDay();
+    return day !== 0 && day !== 6;
+  });
 }
 
 export function YenibirliderEmbed() {
+  const toast = useToast();
   const [all, setAll] = useState<AllBusy>(() => loadAll());
   const [role, setRole] = useState<Role>(() => {
     try {
@@ -171,7 +167,10 @@ export function YenibirliderEmbed() {
   const year = cursor.getFullYear();
   const month = cursor.getMonth();
   const myBusy = all[fellow] ?? {};
-  const marked = Object.keys(myBusy).filter((k) => myBusy[k]).length;
+  const markedIsos = Object.keys(myBusy)
+    .filter((k) => myBusy[k])
+    .sort();
+  const marked = markedIsos.length;
 
   const occupancy = useMemo(() => {
     const map: Record<string, string[]> = {};
@@ -186,6 +185,35 @@ export function YenibirliderEmbed() {
     }
     return map;
   }, [all]);
+
+  const leastBusy = useMemo(() => {
+    const today = new Date();
+    today.setHours(12, 0, 0, 0);
+    const end = new Date(today);
+    end.setDate(end.getDate() + 45);
+    const scored: { iso: string; count: number }[] = [];
+    for (let d = new Date(today); d <= end; d.setDate(d.getDate() + 1)) {
+      if (d.getDay() === 0 || d.getDay() === 6) continue;
+      const iso = d.toISOString().slice(0, 10);
+      scored.push({ iso, count: occupancy[iso]?.length ?? 0 });
+    }
+    return scored.sort((a, b) => a.count - b.count || a.iso.localeCompare(b.iso)).slice(0, 3);
+  }, [occupancy]);
+
+  const monthSummary = useMemo(() => {
+    const prefix = `${year}-${String(month + 1).padStart(2, "0")}-`;
+    const inMonth = markedIsos.filter((iso) => iso.startsWith(prefix));
+    return { count: inMonth.length, days: inMonth };
+  }, [markedIsos, year, month]);
+
+  const upcomingExams = useMemo(() => {
+    const uni = universityForFellow(fellow);
+    const today = new Date().toISOString().slice(0, 10);
+    return uni.windows
+      .filter((w) => w.end >= today)
+      .sort((a, b) => a.start.localeCompare(b.start))
+      .slice(0, 2);
+  }, [fellow]);
 
   function toggleDays(isos: string[]) {
     setAll((prev) => {
@@ -205,10 +233,30 @@ export function YenibirliderEmbed() {
     if (shiftKey && rangeAnchor) {
       toggleDays(isoBetween(rangeAnchor, iso));
       setRangeAnchor(iso);
+      toast.push("Aralık güncellendi");
       return;
     }
     toggleDays([iso]);
     setRangeAnchor(iso);
+  }
+
+  function markExamWeeks() {
+    const uni = universityForFellow(fellow);
+    const today = new Date().toISOString().slice(0, 10);
+    const upcoming = uni.windows.filter((w) => w.end >= today);
+    if (!upcoming.length) {
+      toast.push("Yaklaşan sınav penceresi yok", "warn");
+      return;
+    }
+    const days = upcoming.flatMap((w) => weekdayIsosInRange(w.start, w.end));
+    setAll((prev) => {
+      const next = { ...prev };
+      const row = { ...(next[fellow] ?? {}) };
+      for (const iso of days) row[iso] = true;
+      next[fellow] = row;
+      return next;
+    });
+    toast.push(`${days.length} sınav günü işaretlendi`);
   }
 
   function resetSeed() {
@@ -216,6 +264,7 @@ export function YenibirliderEmbed() {
     setAll(seedBusy());
     setPicked(null);
     setRangeAnchor(null);
+    toast.push("Demo yoğunluk verisi yenilendi");
   }
 
   const detailIso = picked ?? hoverDay;
@@ -231,8 +280,8 @@ export function YenibirliderEmbed() {
         <div>
           <h1>Yoğunluk Takvimi</h1>
           <p className="lede">
-            Fellow’lar kendi yoğun günlerini işaretler. {ADMIN_NAME} tüm takımın sıcaklık
-            haritasını görür. Puan tablosu için{" "}
+            Fellow yoğun günlerini işaretler; {ADMIN_NAME} takım sıcaklık haritasını görür ve
+            toplantı için en müsait günleri seçer. Puan için{" "}
             <Link to="/puan">Puan Durumu</Link>.
           </p>
         </div>
@@ -309,73 +358,127 @@ export function YenibirliderEmbed() {
 
         {role === "fellow" ? (
           <section className="ybl-personal" aria-label="Kişisel işaretleme">
-            <h2>Merhaba, {fellow.split(" ")[0]}</h2>
-            <p className="muted">
-              Yoğun / müsait olmadığın günlere tıkla. Aralık için bir güne tıkla, sonra bitiş
-              gününe <kbd>Shift</kbd>+tık. Şu an{" "}
-              <strong className="warn">{marked} gün</strong> işaretli.
-            </p>
-            <div className="ybl-month-nav">
-              <button
-                type="button"
-                className="btn ghost sm"
-                aria-label="Önceki ay"
-                onClick={() => setCursor(new Date(year, month - 1))}
-              >
-                ‹
-              </button>
-              <div className="ybl-month-label">
-                <strong>
-                  {MONTHS[month]} {year}
-                </strong>
-              </div>
-              <button
-                type="button"
-                className="btn ghost sm"
-                aria-label="Sonraki ay"
-                onClick={() => setCursor(new Date(year, month + 1))}
-              >
-                ›
-              </button>
-            </div>
-            <div className="ybl-cal-grid">
-              {DOW.map((d) => (
-                <div key={d} className="ybl-dow">
-                  {d}
+            <div className="ybl-personal-layout">
+              <div className="ybl-personal-cal">
+                <h2>Merhaba, {fellow.split(" ")[0]}</h2>
+                <p className="muted">
+                  Yoğun olduğun günlere tıkla. Aralık için bitiş gününe <kbd>Shift</kbd>+tık.
+                </p>
+                <div className="ybl-month-nav">
+                  <button
+                    type="button"
+                    className="btn ghost sm"
+                    aria-label="Önceki ay"
+                    onClick={() => setCursor(new Date(year, month - 1))}
+                  >
+                    ‹
+                  </button>
+                  <div className="ybl-month-label">
+                    <strong>
+                      {MONTHS[month]} {year}
+                    </strong>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn ghost sm"
+                    aria-label="Sonraki ay"
+                    onClick={() => setCursor(new Date(year, month + 1))}
+                  >
+                    ›
+                  </button>
                 </div>
-              ))}
-              {Array(startOffset(year, month))
-                .fill(null)
-                .map((_, i) => (
-                  <div key={`e-${i}`} />
-                ))}
-              {Array(daysInMonth(year, month))
-                .fill(null)
-                .map((_, i) => {
-                  const day = i + 1;
-                  const iso = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-                  const on = !!myBusy[iso];
-                  const exam = windowsActiveOn(universityForFellow(fellow), iso);
-                  const isAnchor = rangeAnchor === iso;
-                  return (
-                    <button
-                      key={iso}
-                      type="button"
-                      className={`ybl-day ${on ? "on" : ""} ${isAnchor ? "anchor" : ""} ${exam.length ? "exam" : ""}`}
-                      aria-pressed={on}
-                      aria-label={`${formatTrDate(iso)}${on ? ", yoğun" : ""}${exam.length ? ", sınav haftası" : ""}`}
-                      onClick={(e) => onFellowDayClick(iso, e.shiftKey)}
-                    >
-                      <span>{day}</span>
-                      {exam.length ? <span className="ybl-exam-dot" title="Sınav haftası" /> : null}
-                    </button>
-                  );
-                })}
+                <div className="ybl-cal-grid">
+                  {DOW.map((d) => (
+                    <div key={d} className="ybl-dow">
+                      {d}
+                    </div>
+                  ))}
+                  {Array(startOffset(year, month))
+                    .fill(null)
+                    .map((_, i) => (
+                      <div key={`e-${i}`} />
+                    ))}
+                  {Array(daysInMonth(year, month))
+                    .fill(null)
+                    .map((_, i) => {
+                      const day = i + 1;
+                      const iso = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+                      const on = !!myBusy[iso];
+                      const exam = windowsActiveOn(universityForFellow(fellow), iso);
+                      const isAnchor = rangeAnchor === iso;
+                      return (
+                        <button
+                          key={iso}
+                          type="button"
+                          className={`ybl-day ${on ? "on" : ""} ${isAnchor ? "anchor" : ""} ${exam.length ? "exam" : ""}`}
+                          aria-pressed={on}
+                          aria-label={`${formatTrDate(iso)}${on ? ", yoğun" : ""}${exam.length ? ", sınav haftası" : ""}`}
+                          onClick={(e) => onFellowDayClick(iso, e.shiftKey)}
+                        >
+                          <span>{day}</span>
+                          {exam.length ? <span className="ybl-exam-dot" title="Sınav haftası" /> : null}
+                        </button>
+                      );
+                    })}
+                </div>
+                <p className="muted tiny mt">
+                  Kırmızı = senin işaretin · sarı nokta = sınav penceresi.
+                </p>
+              </div>
+
+              <aside className="ybl-fellow-summary panel">
+                <h3>Özet</h3>
+                <dl className="ybl-stat-list">
+                  <div>
+                    <dt>Toplam işaret</dt>
+                    <dd>
+                      <strong className="warn">{marked}</strong> gün
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>
+                      {MONTHS[month]} {year}
+                    </dt>
+                    <dd>
+                      <strong>{monthSummary.count}</strong> gün
+                    </dd>
+                  </div>
+                </dl>
+
+                {monthSummary.days.length > 0 ? (
+                  <div className="ybl-chip-wrap" aria-label="Bu ay işaretlenenler">
+                    {monthSummary.days.map((iso) => (
+                      <span key={iso} className="ybl-date-chip">
+                        {formatTrDate(iso).slice(0, 5)}
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="muted tiny">Bu ay henüz işaret yok.</p>
+                )}
+
+                <div className="ybl-exam-block">
+                  <h4>Yaklaşan sınav</h4>
+                  {upcomingExams.length ? (
+                    <ul className="ybl-exam-list">
+                      {upcomingExams.map((w) => (
+                        <li key={w.id}>
+                          <strong>{w.label}</strong>
+                          <span className="muted tiny block">
+                            {formatExamRange(w)} · {universityForFellow(fellow).short}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="muted tiny">Yaklaşan pencere yok.</p>
+                  )}
+                  <button type="button" className="btn sm mt" onClick={markExamWeeks}>
+                    Sınav haftamı otomatik işaretle
+                  </button>
+                </div>
+              </aside>
             </div>
-            <p className="muted tiny mt">
-              Kırmızı = senin işaretin · nokta = üniversite sınav penceresi. Veriler bu tarayıcıda
-              saklanır.
-            </p>
           </section>
         ) : (
           <section className="ybl-admin" aria-label="Admin sıcaklık haritası">
@@ -383,8 +486,8 @@ export function YenibirliderEmbed() {
               <div>
                 <h2>Takım yoğunluk haritası</h2>
                 <p className="muted">
-                  Her gün kaç fellow’un yoğun olduğunu gösterir. Güne tıkla veya üzerine gel —
-                  kimler dolu ve sınav haftası var mı görürsün.
+                  Güne tıkla — kimler yoğun ve sınavda mı gör. Aşağıda toplantı için en müsait
+                  günler.
                 </p>
               </div>
               <div className="ybl-month-nav">
@@ -403,6 +506,32 @@ export function YenibirliderEmbed() {
                 >
                   {year + 1} ›
                 </button>
+              </div>
+            </div>
+
+            <div className="ybl-suggest panel">
+              <div className="ybl-suggest-head">
+                <h3>En az yoğun 3 gün</h3>
+                <span className="muted tiny">Önümüzdeki ~6 hafta · hafta içi</span>
+              </div>
+              <div className="ybl-suggest-row">
+                {leastBusy.map((d) => (
+                  <button
+                    key={d.iso}
+                    type="button"
+                    className={`ybl-suggest-card ${picked === d.iso ? "active" : ""}`}
+                    onClick={() => {
+                      setPicked(d.iso);
+                      setCursor(new Date(d.iso + "T12:00:00"));
+                      toast.push(`${formatTrDate(d.iso)} seçildi`);
+                    }}
+                  >
+                    <strong>{formatTrDate(d.iso)}</strong>
+                    <span className={d.count === 0 ? "ok" : "warn"}>
+                      {d.count === 0 ? "Herkes müsait" : `${d.count} kişi yoğun`}
+                    </span>
+                  </button>
+                ))}
               </div>
             </div>
 
@@ -476,11 +605,7 @@ export function YenibirliderEmbed() {
                       <div>
                         <h3>{formatTrDate(detailIso)}</h3>
                         <p className="muted">
-                          <strong
-                            style={{
-                              color: detailHeat.color === "#161412" ? undefined : "#e53935",
-                            }}
-                          >
+                          <strong className={detailPeople.length ? "danger" : "ok"}>
                             {detailPeople.length} kişi
                           </strong>{" "}
                           yoğun · seviye {detailHeat.label}
@@ -499,28 +624,37 @@ export function YenibirliderEmbed() {
                       )}
                     </div>
                     {detailPeople.length > 0 ? (
-                      <ul className="list compact ybl-people">
+                      <ul className="ybl-person-cards">
                         {detailPeople.map((name) => {
                           const uni = universityForFellow(name);
                           const exams = windowsActiveOn(uni, detailIso);
                           return (
-                            <li key={name}>
-                              <Link to={`/fellows/${encodeURIComponent(name)}`}>{name}</Link>
-                              <span className="muted tiny">
-                                {" "}
-                                · {uni.short}
-                                {exams.length
-                                  ? ` · sınav: ${exams
-                                      .map((w) => `${w.label} (${formatExamRange(w)})`)
-                                      .join(", ")}`
-                                  : ""}
-                              </span>
+                            <li key={name} className="ybl-person-card">
+                              <div className="ybl-person-top">
+                                <Link
+                                  className="ybl-person-name"
+                                  to={`/fellows/${encodeURIComponent(name)}`}
+                                >
+                                  {name}
+                                </Link>
+                                <span className="badge">{uni.short}</span>
+                              </div>
+                              {exams.length > 0 ? (
+                                <p className="ybl-person-exam">
+                                  Sınav:{" "}
+                                  {exams
+                                    .map((w) => `${w.label} (${formatExamRange(w)})`)
+                                    .join(", ")}
+                                </p>
+                              ) : (
+                                <p className="ybl-person-exam muted">Sınav penceresi yok</p>
+                              )}
                             </li>
                           );
                         })}
                       </ul>
                     ) : (
-                      <p className="ok">Bu gün işaretleyen yok.</p>
+                      <p className="ok">Bu gün işaretleyen yok — toplantı için uygun.</p>
                     )}
                   </>
                 ) : (

@@ -1,7 +1,9 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Breadcrumbs } from "../components/Breadcrumbs";
+import { Check } from "../components/Check";
 import { PageTitle } from "../components/PageTitle";
+import { useToast } from "../components/Toast";
 import { FELLOWS_10, SCORE_CATEGORIES, TOTAL_IDEAL } from "../data/seed";
 import {
   barrierRatio,
@@ -15,6 +17,7 @@ import {
 import { useStore } from "../state";
 
 export function Scores() {
+  const toast = useToast();
   const { scores, bonuses, setScore, addBonus, removeBonus } = useStore();
   const [fellow, setFellow] = useState<string>(FELLOWS_10[0]);
   const [points, setPoints] = useState("5");
@@ -57,18 +60,26 @@ export function Scores() {
         <div>
           <h1>Puan Durumu</h1>
           <p className="lede">
-            21 fellow puan tablosu — Notion taze puan durumunun canlı kopyası (toplam{" "}
-            {TOTAL_IDEAL}). Ekip ortalaması <strong>{Math.round(avg)}</strong> · %80 baraj
-            paydası bonus hariç.
+            Şimdi: baraj altındakileri bul, bonus ekle, hücreleri güncelle. Toplam ideal{" "}
+            <strong>{TOTAL_IDEAL}</strong> · ekip ort. <strong>{Math.round(avg)}</strong> · baraj
+            %80 (bonus hariç).
           </p>
         </div>
         <div className="toolbar">
-          <label className="check">
-            <input type="checkbox" checked={onlyLow} onChange={(e) => setOnlyLow(e.target.checked)} />
-            %80 altı
-          </label>
-          <button type="button" className="btn" onClick={download}>
-            CSV export
+          <Check
+            checked={onlyLow}
+            onChange={setOnlyLow}
+            label="%80 altı"
+          />
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              download();
+              toast.push("CSV indirildi");
+            }}
+          >
+            CSV indir
           </button>
         </div>
       </header>
@@ -80,9 +91,13 @@ export function Scores() {
           onSubmit={(e) => {
             e.preventDefault();
             const n = Number(points);
-            if (!reason.trim() || !Number.isFinite(n) || n === 0) return;
+            if (!reason.trim() || !Number.isFinite(n) || n === 0) {
+              toast.push("Puan ve neden gerekli", "warn");
+              return;
+            }
             addBonus(fellow, n, reason.trim());
             setReason("");
+            toast.push(`${fellow} için +${n} bonus kaydedildi`);
           }}
         >
           <select className="select" value={fellow} onChange={(e) => setFellow(e.target.value)}>
@@ -115,7 +130,14 @@ export function Scores() {
                 <span>
                   <strong>{b.fellow}</strong> +{b.points} — {b.reason}
                 </span>
-                <button type="button" className="btn ghost" onClick={() => removeBonus(b.id)}>
+                <button
+                  type="button"
+                  className="btn ghost sm"
+                  onClick={() => {
+                    removeBonus(b.id);
+                    toast.push("Bonus silindi", "warn");
+                  }}
+                >
                   Sil
                 </button>
               </li>

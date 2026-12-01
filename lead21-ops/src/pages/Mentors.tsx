@@ -1,13 +1,17 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Breadcrumbs } from "../components/Breadcrumbs";
+import { Check } from "../components/Check";
 import { PageTitle } from "../components/PageTitle";
+import { useToast } from "../components/Toast";
 import { FELLOWS_10, type MentorKind, type MentorStatus } from "../data/seed";
+import { formatTrDate } from "../lib/dates";
 import { useStore } from "../state";
 
 const KINDS: MentorKind[] = ["LM", "UDY", "SM", "Global"];
 
 export function MentorsPage() {
+  const toast = useToast();
   const { mentors, setMentorStatus, fellows } = useStore();
   const [kind, setKind] = useState<MentorKind | "hepsi">("hepsi");
   const [onlyOpen, setOnlyOpen] = useState(true);
@@ -44,8 +48,8 @@ export function MentorsPage() {
         <div>
           <h1>Mentörler</h1>
           <p className="lede">
-            LM / UDY / SM / Global · Nisan–Ekim–Ocak hedefleri · doğrudan veya iletişimci loop.
-            Global puan satırı Excel’de belirsiz — burada manuel takip.
+            Şimdi: sorunlu ve geciken eşleşmeleri kapat. LM / UDY / SM / Global hedefleri
+            Nisan–Ekim–Ocak.
           </p>
         </div>
         <div className="stat-pills">
@@ -77,14 +81,11 @@ export function MentorsPage() {
             </option>
           ))}
         </select>
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={onlyOpen}
-            onChange={(e) => setOnlyOpen(e.target.checked)}
-          />
-          Sadece açık / sorun
-        </label>
+        <Check
+          checked={onlyOpen}
+          onChange={setOnlyOpen}
+          label="Sadece açık / sorun"
+        />
       </div>
 
       {rows.length === 0 ? (
@@ -131,18 +132,19 @@ export function MentorsPage() {
                       {m.pipeline === "dogrudan" ? "doğrudan" : "iletişimci"}
                     </td>
                     <td className="mono tiny">
-                      {m.targetAt}
-                      {late ? " !" : ""}
+                      <span>{formatTrDate(m.targetAt)}</span>
+                      {late ? <span className="badge warn">gecikti</span> : null}
                     </td>
                     <td>
                       <select
                         className="select sm"
                         value={m.status}
-                        onChange={(e) =>
+                        onChange={(e) => {
                           setMentorStatus(m.id, e.target.value as MentorStatus, {
                             note: e.target.value === "sorun" ? m.note || "Sorun" : m.note,
-                          })
-                        }
+                          });
+                          toast.push("Mentör durumu güncellendi");
+                        }}
                       >
                         <option value="bekliyor">bekliyor</option>
                         <option value="eslesti">eşleşti</option>
@@ -157,7 +159,10 @@ export function MentorsPage() {
                         <button
                           type="button"
                           className="btn ghost sm"
-                          onClick={() => setMentorStatus(m.id, "yapildi")}
+                          onClick={() => {
+                            setMentorStatus(m.id, "yapildi");
+                            toast.push("Mentör görüşmesi tamamlandı");
+                          }}
                         >
                           Yapıldı
                         </button>
