@@ -150,6 +150,13 @@ export function YenibirliderEmbed() {
   const [picked, setPicked] = useState<string | null>(null);
   const [hoverDay, setHoverDay] = useState<string | null>(null);
   const [rangeAnchor, setRangeAnchor] = useState<string | null>(null);
+  const [fellowQuery, setFellowQuery] = useState("");
+
+  const fellowOptions = useMemo(() => {
+    const ql = fellowQuery.trim().toLocaleLowerCase("tr");
+    if (!ql) return FELLOWS_10;
+    return FELLOWS_10.filter((n) => n.toLocaleLowerCase("tr").includes(ql));
+  }, [fellowQuery]);
 
   useEffect(() => {
     saveAll(all);
@@ -316,7 +323,7 @@ export function YenibirliderEmbed() {
         </button>
       </div>
 
-      <div className="ybl-shell panel">
+      <div className="ybl-shell panel" data-tour="ybl-shell">
         <div className="ybl-topbar">
           <div className="ybl-brand-row">
             <img
@@ -331,23 +338,40 @@ export function YenibirliderEmbed() {
             <strong>Yenibirlider</strong>
           </div>
           {role === "fellow" ? (
-            <label className="ybl-fellow-pick">
+            <div className="ybl-fellow-pick searchable">
               <span className="ybl-pick-label">Sen kimsin?</span>
-              <select
-                className="select sm"
-                value={fellow}
-                onChange={(e) => {
-                  setFellow(e.target.value);
-                  setRangeAnchor(null);
-                }}
-              >
-                {FELLOWS_10.map((n) => (
-                  <option key={n} value={n}>
+              <input
+                className="input sm"
+                placeholder="Fellow ara…"
+                value={fellowQuery}
+                onChange={(e) => setFellowQuery(e.target.value)}
+                aria-label="Fellow ara"
+              />
+              <div className="ybl-fellow-list" role="listbox" aria-label="Fellow seç">
+                {fellowOptions.map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    role="option"
+                    aria-selected={fellow === n}
+                    className={`ybl-fellow-option ${fellow === n ? "active" : ""}`}
+                    onClick={() => {
+                      setFellow(n);
+                      setRangeAnchor(null);
+                      setFellowQuery("");
+                    }}
+                  >
                     {n}
-                  </option>
+                  </button>
                 ))}
-              </select>
-            </label>
+                {fellowOptions.length === 0 ? (
+                  <p className="muted tiny ybl-fellow-empty">Eşleşme yok</p>
+                ) : null}
+              </div>
+              <p className="muted tiny ybl-fellow-current">
+                Seçili: <strong>{fellow}</strong>
+              </p>
+            </div>
           ) : (
             <div className="ybl-admin-chip">
               <span className="ybl-admin-dot" aria-hidden />
@@ -598,10 +622,10 @@ export function YenibirliderEmbed() {
                 })}
               </div>
 
-              <aside className="ybl-day-detail panel" aria-live="polite">
+              <aside className="ybl-day-detail panel scrollable" aria-live="polite">
                 {detailIso ? (
                   <>
-                    <div className="ybl-day-detail-head">
+                    <div className="ybl-day-detail-head sticky-head">
                       <div>
                         <h3>{formatTrDate(detailIso)}</h3>
                         <p className="muted">

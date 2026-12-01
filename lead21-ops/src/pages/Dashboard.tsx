@@ -37,30 +37,23 @@ const TASK_LABEL: Record<string, string> = {
   yapildi: "Yapıldı",
 };
 
+type QueueFilter = "all" | "baraj" | "sinav" | "mentor";
+
+const PREVIEW = 6;
+
 export function Dashboard() {
-  const {
-    scores,
-    bonuses,
-    tasks,
-    fellows,
-    activities,
-    stages,
-    mentors,
-  } = useStore();
+  const { scores, bonuses, tasks, activities, stages, mentors } = useStore();
 
   const now = new Date();
   const defaultMonth = now.getFullYear() === PERIOD.year ? now.getMonth() + 1 : 11;
   const [month, setMonth] = useState(defaultMonth);
+  const [q, setQ] = useState("");
+  const [filter, setFilter] = useState<QueueFilter>("all");
+  const [expanded, setExpanded] = useState(false);
 
   const flow = MONTHLY_FLOW.find((m) => m.monthKey === month) ?? MONTHLY_FLOW[10];
   const monthMods = MONTH_MODULES[month] ?? [];
   const today = now.toISOString().slice(0, 10);
-
-  const warnCounts = useMemo(() => {
-    const m: Record<string, number> = {};
-    for (const f of fellows) m[f.name] = f.warnCount ?? 0;
-    return m;
-  }, [fellows]);
 
   const interventions = useMemo(
     () =>
@@ -70,17 +63,48 @@ export function Dashboard() {
         stages,
         activities,
         mentors,
-        warnCounts,
         today,
       }),
-    [scores, bonuses, stages, activities, mentors, warnCounts, today],
+    [scores, bonuses, stages, activities, mentors, today],
   );
 
   const uniqueInterventionFellows = useMemo(() => {
     const seen = new Set<string>();
-    for (const i of interventions) seen.add(i.fellow);
-    return [...seen];
+    const ordered: string[] = [];
+    for (const i of interventions) {
+      if (!seen.has(i.fellow)) {
+        seen.add(i.fellow);
+        ordered.push(i.fellow);
+      }
+    }
+    return ordered;
   }, [interventions]);
+
+  const queueRows = useMemo(() => {
+    const ql = q.trim().toLocaleLowerCase("tr");
+    return uniqueInterventionFellows
+      .map((fellowName) => {
+        const group = interventions.filter((x) => x.fellow === fellowName);
+        const i = group[0];
+        const uni = universityForFellow(fellowName);
+        const examHit = windowsInMonth(uni, month).length > 0;
+        return { fellowName, group, i, uni, examHit };
+      })
+      .filter((row) => {
+        if (filter === "baraj" && row.i.kind !== "baraj") return false;
+        if (filter === "mentor" && row.i.kind !== "mentor") return false;
+        if (filter === "sinav" && !row.examHit) return false;
+        if (!ql) return true;
+        return (
+          row.fellowName.toLocaleLowerCase("tr").includes(ql) ||
+          row.i.reason.toLocaleLowerCase("tr").includes(ql) ||
+          row.uni.short.toLocaleLowerCase("tr").includes(ql)
+        );
+      });
+  }, [uniqueInterventionFellows, interventions, month, filter, q]);
+
+  const visible = expanded ? queueRows : queueRows.slice(0, PREVIEW);
+  const hiddenCount = Math.max(0, queueRows.length - PREVIEW);
 
   const avg = teamAverage(scores, bonuses, FELLOWS_10);
   const under = FELLOWS_10.filter((f) =>
@@ -94,6 +118,20 @@ export function Dashboard() {
 
   const upcoming = SPECIAL_DATES.filter((d) => d.date >= today).slice(0, 4);
 
+  const filterCounts = useMemo(() => {
+    let baraj = 0;
+    let sinav = 0;
+    let mentor = 0;
+    for (const fellowName of uniqueInterventionFellows) {
+      const i = interventions.find((x) => x.fellow === fellowName);
+      if (!i) continue;
+      if (i.kind === "baraj") baraj += 1;
+      if (i.kind === "mentor") mentor += 1;
+      if (windowsInMonth(universityForFellow(fellowName), month).length) sinav += 1;
+    }
+    return { all: uniqueInterventionFellows.length, baraj, sinav, mentor };
+  }, [uniqueInterventionFellows, interventions, month]);
+
   return (
     <div className="page">
       <PageTitle title="Bu ay" />
@@ -102,7 +140,7 @@ export function Dashboard() {
         <div>
           <h1>Bu ay</h1>
           <p className="lede">
-            {flow.month} · {PERIOD.name}. Odaklar, müdahale bekleyenler, sınav çakışması riski.
+            {flow.month} · {PERIOD.name}. Excel canlı Skor’a göre odaklar, baraj altı ve müdahale.
           </p>
         </div>
         <div className="stat-pills">
@@ -175,53 +213,100 @@ export function Dashboard() {
       </section>
 
       <div className="grid-2">
-        <section className="panel" id="mudahale">
+        <section className="panel" id="mudahale" data-tour="home-queue">
           <div className="panel-head">
             <h2>Müdahale kuyruğu</h2>
             <Link to="/mail">Mail zinciri</Link>
           </div>
-          {uniqueInterventionFellows.length === 0 ? (
-            <p className="muted">Şu an kritik müdahale yok.</p>
+
+          <div className="queue-toolbar">
+            <input
+              className="input fellow-search"
+              placeholder="İsim veya neden ara…"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              aria-label="Müdahale ara"
+            />
+            <div className="filter-seg" role="tablist" aria-label="Müdahale filtresi">
+              {(
+                [
+                  ["all", `Tümü (${filterCounts.all})`],
+                  ["baraj", `Baraj altı (${filterCounts.baraj})`],
+                  ["sinav", `Sınav (${filterCounts.sinav})`],
+                  ["mentor", `Mentör (${filterCounts.mentor})`],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={filter === id}
+                  className={`filter-chip ${filter === id ? "active" : ""}`}
+                  onClick={() => {
+                    setFilter(id);
+                    setExpanded(false);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {queueRows.length === 0 ? (
+            <p className="muted">
+              {uniqueInterventionFellows.length === 0
+                ? "Şu an kritik müdahale yok."
+                : "Filtreye uyan kişi yok."}
+            </p>
           ) : (
-            <ul className="pick-list">
-              {uniqueInterventionFellows.slice(0, 12).map((fellowName) => {
-                const group = interventions.filter((x) => x.fellow === fellowName);
-                const i = group[0];
-                const uni = universityForFellow(fellowName);
-                const examHit = windowsInMonth(uni, month).length > 0;
-                const extra = group.length - 1;
-                return (
-                <li key={fellowName} className={`pick-row ${examHit ? "exam-risk" : ""}`}>
-                  <Link
-                    className="pick-main"
-                    to={`/fellows/${encodeURIComponent(fellowName)}`}
-                  >
-                    <span className="pick-name">{fellowName}</span>
-                    <span className="muted block tiny">
-                      {i.reason} · {i.detail}
-                      {extra > 0 ? ` · +${extra} konu daha` : ""}
-                      {i.dose > 0 ? ` · uyarı ×${i.dose}` : ""}
-                      {examHit ? ` · ${uni.short} sınav ayı` : ""}
-                    </span>
-                  </Link>
-                  <div className="intervene-actions">
-                    {examHit && <span className="badge danger">sınav</span>}
-                    <span className={`badge ${i.kind === "baraj" || i.kind === "sorun" ? "danger" : "warn"}`}>
-                      {KIND_LABEL[i.kind] ?? i.kind}
-                    </span>
-                    <Link
-                      className="btn sm"
-                      to={`/mail?fellow=${encodeURIComponent(fellowName)}&chain=${i.mailChainId}${
-                        i.planId ? `&plan=${i.planId}` : ""
-                      }&dose=${Math.min(3, Math.max(1, (i.dose || 0) + 1))}`}
-                    >
-                      Yaz
-                    </Link>
-                  </div>
-                </li>
-              );
-              })}
-            </ul>
+            <>
+              <ul className="pick-list">
+                {visible.map(({ fellowName, group, i, examHit }) => {
+                  const extra = group.length - 1;
+                  return (
+                    <li key={fellowName} className={`pick-row ${examHit ? "exam-risk" : ""}`}>
+                      <Link
+                        className="pick-main"
+                        to={`/fellows/${encodeURIComponent(fellowName)}`}
+                      >
+                        <span className="pick-name">{fellowName}</span>
+                        <span className="muted block tiny">
+                          {i.reason} · {i.detail}
+                          {extra > 0 ? ` · +${extra} konu daha` : ""}
+                          {examHit ? " · sınav ayı" : ""}
+                        </span>
+                      </Link>
+                      <div className="intervene-actions">
+                        {examHit && <span className="badge danger">sınav</span>}
+                        <span
+                          className={`badge ${i.kind === "baraj" || i.kind === "sorun" ? "danger" : "warn"}`}
+                        >
+                          {KIND_LABEL[i.kind] ?? i.kind}
+                        </span>
+                        <Link
+                          className="btn sm"
+                          to={`/mail?fellow=${encodeURIComponent(fellowName)}&chain=${i.mailChainId}${
+                            i.planId ? `&plan=${i.planId}` : ""
+                          }`}
+                        >
+                          Yaz
+                        </Link>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+              {hiddenCount > 0 && (
+                <button
+                  type="button"
+                  className="btn ghost sm queue-more"
+                  onClick={() => setExpanded((v) => !v)}
+                >
+                  {expanded ? "Daha az göster" : `Tümünü göster (${queueRows.length})`}
+                </button>
+              )}
+            </>
           )}
         </section>
 

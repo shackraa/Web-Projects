@@ -14,6 +14,7 @@ import {
   seedActivities,
   seedFellowMeta,
   seedMentors,
+  seedScores,
   seedStages,
   type Activity,
   type BonusEntry,
@@ -46,7 +47,6 @@ type Store = {
   updateTask: (id: string, patch: Partial<OpsTask>) => void;
   addTask: (task: Omit<OpsTask, "id">) => void;
   updateFellow: (name: string, patch: Partial<FellowMeta>) => void;
-  bumpWarn: (name: string) => void;
   upsertActivity: (activity: Omit<Activity, "id"> & { id?: string }) => void;
   removeActivity: (id: string) => void;
   upsertStage: (entry: Omit<StageProgress, "id"> & { id?: string }) => void;
@@ -86,7 +86,8 @@ function hydrateTasks(tasks: OpsTask[]): OpsTask[] {
 function boot() {
   const saved = loadState();
   const stages = saved?.stages ?? seedStages();
-  const overrides = saved?.scoreOverrides ?? {};
+  /** Excel Skor snapshot varsayılan override — aşama türetmesiyle uyumlu */
+  const overrides = saved?.scoreOverrides ?? seedScores();
   const derived = scoresFromStages(stages, FELLOWS_10);
   return {
     stages,
@@ -161,16 +162,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const updateFellow = useCallback((name: string, patch: Partial<FellowMeta>) => {
     setFellows((prev) => prev.map((f) => (f.name === name ? { ...f, ...patch } : f)));
-  }, []);
-
-  const bumpWarn = useCallback((name: string) => {
-    setFellows((prev) =>
-      prev.map((f) =>
-        f.name === name
-          ? { ...f, warnCount: (f.warnCount ?? 0) + 1, status: f.status === "aktif" ? "uyari" : f.status }
-          : f,
-      ),
-    );
   }, []);
 
   const upsertActivity = useCallback((activity: Omit<Activity, "id"> & { id?: string }) => {
@@ -282,6 +273,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setActivities(seedActivities());
     setMentors(seedMentors());
     setMailLog([]);
+    setScoreOverrides(seedScores());
   }, []);
 
   const value = useMemo(
@@ -302,7 +294,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       updateTask,
       addTask,
       updateFellow,
-      bumpWarn,
       upsertActivity,
       removeActivity,
       upsertStage,
@@ -329,7 +320,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       updateTask,
       addTask,
       updateFellow,
-      bumpWarn,
       upsertActivity,
       removeActivity,
       upsertStage,

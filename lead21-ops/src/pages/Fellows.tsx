@@ -2,13 +2,14 @@ import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Breadcrumbs } from "../components/Breadcrumbs";
 import { PageTitle } from "../components/PageTitle";
-import { universityForFellow } from "../data/examWeeks";
+import { universityForFellow, windowsActiveOn } from "../data/examWeeks";
 import { SCORE_CATEGORIES } from "../data/seed";
 import { fellowIssues, moduleSnapshot } from "../lib/modules";
 import { barrierRatio, fellowTotal, pctLabel, underBarrier } from "../lib/scoring";
 import { useStore } from "../state";
 
-type Filter = "all" | "low" | "issues";
+type Filter = "all" | "low" | "exam" | "ontrack";
+type Sort = "pct-asc" | "pct-desc" | "name";
 
 function initials(name: string) {
   return name
@@ -22,11 +23,14 @@ function initials(name: string) {
 
 export function Fellows() {
   const navigate = useNavigate();
-  const { fellows, scores, bonuses, updateFellow, stages, activities } = useStore();
+  const { fellows, scores, bonuses, updateFellow, stages, activities, mentors } = useStore();
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
+  const [sort, setSort] = useState<Sort>("pct-asc");
+  const today = new Date().toISOString().slice(0, 10);
 
   const rows = useMemo(() => {
+    const ql = q.trim().toLocaleLowerCase("tr");
     return fellows
       .map((f) => {
         const total = fellowTotal(scores[f.name], bonuses, f.name);
@@ -36,6 +40,10 @@ export function Fellows() {
         );
         const sorunMods = mods.filter((m) => m.health === "sorun").length;
         const yolda = mods.filter((m) => m.health === "yolda").length;
+        const uni = universityForFellow(f.name);
+        const inExam = windowsActiveOn(uni, today).length > 0;
+        const mentorName =
+          mentors.find((m) => m.fellow === f.name && m.status !== "yapildi")?.mentorName ?? "";
         return {
           ...f,
           total,
@@ -44,28 +52,47 @@ export function Fellows() {
           issueCount: issues.length,
           sorunMods,
           yolda,
+          uni,
+          inExam,
+          mentorName,
           topIssues: issues.slice(0, 2),
         };
       })
       .filter((f) => {
         if (filter === "low" && !f.low) return false;
-        if (filter === "issues" && f.issueCount === 0) return false;
-        if (!q.trim()) return true;
-        return f.name.toLowerCase().includes(q.toLowerCase());
+        if (filter === "exam" && !f.inExam) return false;
+        if (filter === "ontrack" && (f.low || f.issueCount > 0)) return false;
+        if (!ql) return true;
+        return (
+          f.name.toLocaleLowerCase("tr").includes(ql) ||
+          f.uni.name.toLocaleLowerCase("tr").includes(ql) ||
+          f.uni.short.toLocaleLowerCase("tr").includes(ql) ||
+          f.mentorName.toLocaleLowerCase("tr").includes(ql) ||
+          (f.department ?? "").toLocaleLowerCase("tr").includes(ql)
+        );
       })
-      .sort((a, b) => b.issueCount - a.issueCount || a.pct - b.pct);
-  }, [fellows, scores, bonuses, stages, activities, q, filter]);
+      .sort((a, b) => {
+        if (sort === "name") return a.name.localeCompare(b.name, "tr");
+        if (sort === "pct-desc") return b.pct - a.pct;
+        return a.pct - b.pct || b.issueCount - a.issueCount;
+      });
+  }, [fellows, scores, bonuses, stages, activities, mentors, q, filter, sort, today]);
 
   const counts = useMemo(() => {
     let low = 0;
-    let issues = 0;
+    let exam = 0;
+    let ontrack = 0;
     for (const f of fellows) {
       const total = fellowTotal(scores[f.name], bonuses, f.name);
-      if (underBarrier(total)) low += 1;
-      if (fellowIssues(f.name, stages).length) issues += 1;
+      const lowF = underBarrier(total);
+      const issues = fellowIssues(f.name, stages).length;
+      const inExam = windowsActiveOn(universityForFellow(f.name), today).length > 0;
+      if (lowF) low += 1;
+      if (inExam) exam += 1;
+      if (!lowF && issues === 0) ontrack += 1;
     }
-    return { all: fellows.length, low, issues };
-  }, [fellows, scores, bonuses, stages]);
+    return { all: fellows.length, low, exam, ontrack };
+  }, [fellows, scores, bonuses, stages, today]);
 
   return (
     <div className="page">
@@ -73,18 +100,17 @@ export function Fellows() {
       <Breadcrumbs items={[{ label: "Bu ay", to: "/" }, { label: "Fellow’lar" }]} />
       <header className="page-head">
         <div>
-          <p className="eyebrow">Seç · aç · müdahale et</p>
           <h1>Fellow’lar</h1>
           <p className="lede">
-            Kartın tamamı tıklanır. Baraj altı ve sorunlular önce; Mail hızlı aksiyon.
+            21 kişiyi ara, filtrele, tek tıkla aç. Baraj altı ve sınavda olanlar hızlıca öne çıksın.
           </p>
         </div>
       </header>
 
-      <div className="fellow-filters">
+      <div className="fellow-filters" data-tour="fellows-filters">
         <input
           className="input fellow-search"
-          placeholder="İsim ara…"
+          placeholder="İsim / üniversite / mentör ara…"
           value={q}
           onChange={(e) => setQ(e.target.value)}
           aria-label="Fellow ara"
@@ -92,9 +118,10 @@ export function Fellows() {
         <div className="filter-seg" role="tablist" aria-label="Filtre">
           {(
             [
-              ["all", `Hepsi (${counts.all})`],
+              ["all", `Tümü (${counts.all})`],
               ["low", `Baraj altı (${counts.low})`],
-              ["issues", `Sorunlu (${counts.issues})`],
+              ["exam", `Sınavda (${counts.exam})`],
+              ["ontrack", `Hedefte (${counts.ontrack})`],
             ] as const
           ).map(([id, label]) => (
             <button
@@ -109,12 +136,22 @@ export function Fellows() {
             </button>
           ))}
         </div>
+        <select
+          className="select sm sort-select"
+          value={sort}
+          onChange={(e) => setSort(e.target.value as Sort)}
+          aria-label="Sıralama"
+        >
+          <option value="pct-asc">Puan artan</option>
+          <option value="pct-desc">Puan azalan</option>
+          <option value="name">İsim A–Z</option>
+        </select>
       </div>
 
       {rows.length === 0 ? (
         <p className="muted panel">Eşleşen fellow yok. Filtreyi veya aramayı temizle.</p>
       ) : (
-        <div className="fellow-grid">
+        <div className="fellow-grid" data-tour="fellows-grid">
           {rows.map((f) => {
             const href = `/fellows/${encodeURIComponent(f.name)}`;
             return (
@@ -134,27 +171,36 @@ export function Fellows() {
                   <span className="fellow-card-body">
                     <span className="fellow-name">{f.name}</span>
                     <span className="muted tiny block">
-                      {universityForFellow(f.name).short}
+                      {f.uni.short}
                       {f.department && !f.department.includes("araştırılacak")
                         ? ` · ${f.department}`
                         : ""}
                     </span>
                     <span className="fellow-meta">
                       <span className={`badge ${f.low ? "danger" : "ok"}`}>{pctLabel(f.pct)}</span>
+                      {f.inExam ? <span className="badge danger">sınav</span> : null}
                       {f.sorunMods > 0 ? (
                         <span className="badge danger">{f.sorunMods} sorunlu</span>
                       ) : null}
-                      {f.yolda > 0 ? <span className="badge warn">{f.yolda} yolda</span> : null}
-                      {f.sorunMods === 0 && f.yolda === 0 ? (
-                        <span className="badge ok">temiz</span>
+                      {f.sorunMods === 0 && !f.low ? (
+                        <span className="badge ok">hedefte</span>
                       ) : null}
+                    </span>
+                    <span
+                      className={`score-bar ${f.low ? "danger" : f.pct < 0.9 ? "warn" : ""}`}
+                      aria-hidden
+                    >
+                      <i style={{ width: `${Math.max(4, Math.min(100, Math.round(f.pct * 100)))}%` }} />
                     </span>
                     {f.topIssues.length > 0 ? (
                       <span className="fellow-issues muted tiny">
                         {f.topIssues
-                          .map((i) => SCORE_CATEGORIES.find((c) => c.code === i.moduleCode)?.label ?? i.moduleCode)
+                          .map(
+                            (i) =>
+                              SCORE_CATEGORIES.find((c) => c.code === i.moduleCode)?.label ??
+                              i.moduleCode,
+                          )
                           .join(" · ")}
-                        {f.issueCount > 2 ? ` · +${f.issueCount - 2}` : ""}
                       </span>
                     ) : (
                       <span className="fellow-issues muted tiny">{f.email}</span>
@@ -178,7 +224,7 @@ export function Fellows() {
                       }
                     >
                       <option value="aktif">aktif</option>
-                      <option value="uyari">uyarı</option>
+                      <option value="uyari">takip</option>
                       <option value="mezuniyet">mezuniyet</option>
                     </select>
                   </label>

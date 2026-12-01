@@ -9,7 +9,7 @@ const FAQ = [
   },
   {
     q: "Müdahale kuyruğu neye bakar?",
-    a: "Baraj altı, modül sorunu, eksik plan teslimi ve geciken mentör görüşmesi. “Yaz” Super Mario zincirine gider ve doz sayacını artırır.",
+    a: "Baraj altı, modül sorunu, eksik plan teslimi ve geciken mentör görüşmesi. “Yaz” ilgili mail zincirine gider; gönderim logu tutulur.",
   },
   {
     q: "Mail gerçekten gidiyor mu?",
@@ -21,7 +21,7 @@ const FAQ = [
   },
   {
     q: "Demo veriyi nasıl sıfırlarım?",
-    a: "Sol menüdeki “Demo veriyi sıfırla” localStorage v5’i temizler ve seed’i yeniden yükler.",
+    a: "Sol menüdeki “Demo veriyi sıfırla” localStorage v7’yi temizler ve Erşen Excel Skor snapshot seed’ini yeniden yükler.",
   },
 ];
 

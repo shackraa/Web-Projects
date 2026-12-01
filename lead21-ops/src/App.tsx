@@ -16,7 +16,10 @@ import { Scores } from "./pages/Scores";
 import { Tasks } from "./pages/Tasks";
 import { YearPlan } from "./pages/YearPlan";
 import { YenibirliderEmbed } from "./pages/YenibirliderEmbed";
+import { LiveTourOverlay, TourInvite, useLiveTour } from "./components/LiveTour";
+import { ThemeToggle } from "./components/ThemeToggle";
 import { ToastProvider, useToast } from "./components/Toast";
+import { applyTheme, readTheme } from "./lib/theme";
 import { useStore } from "./state";
 
 /** Sol menü etiketi = sayfa h1 ile birebir örtüşür */
@@ -80,6 +83,11 @@ function Shell() {
   const toast = useToast();
   const { pathname } = useLocation();
   const [navOpen, setNavOpen] = useState(false);
+  const tour = useLiveTour();
+
+  useEffect(() => {
+    applyTheme(readTheme());
+  }, []);
 
   useEffect(() => {
     setNavOpen(false);
@@ -111,7 +119,7 @@ function Shell() {
             height={28}
           />
         </NavLink>
-        <span className="mobile-period">{PERIOD.name}</span>
+        <ThemeToggle compact />
       </header>
 
       {navOpen ? (
@@ -157,18 +165,32 @@ function Shell() {
             </NavLink>
           ))}
         </nav>
-        <button
-          type="button"
-          className="btn ghost reset"
-          onClick={() => {
-            if (window.confirm("Demo veriyi sıfırlamak istediğine emin misin?")) {
-              resetDemo();
-              toast.push("Demo veri sıfırlandı");
-            }
-          }}
-        >
-          Demo veriyi sıfırla
-        </button>
+        <div className="side-tools">
+          <ThemeToggle />
+          <button
+            type="button"
+            className="btn ghost sm tour-trigger"
+            data-tour="guide-btn"
+            onClick={() => {
+              setNavOpen(false);
+              tour.start();
+            }}
+          >
+            Canlı Rehber
+          </button>
+          <button
+            type="button"
+            className="btn ghost reset"
+            onClick={() => {
+              if (window.confirm("Demo veriyi sıfırlamak istediğine emin misin?")) {
+                resetDemo();
+                toast.push("Demo veri sıfırlandı");
+              }
+            }}
+          >
+            Demo veriyi sıfırla
+          </button>
+        </div>
         <p className="side-foot">
           <NavLink to="/sss">SSS</NavLink>
           {" · "}
@@ -198,6 +220,13 @@ function Shell() {
         </Routes>
       </main>
       <StickyCta />
+      <TourInvite show={tour.invite} onStart={tour.start} onDismiss={tour.dismissInvite} />
+      <LiveTourOverlay
+        open={tour.open}
+        step={tour.step}
+        setStep={tour.setStep}
+        onFinish={tour.finish}
+      />
     </div>
   );
 }

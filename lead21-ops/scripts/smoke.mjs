@@ -44,6 +44,15 @@ async function checkOverflow(page, label) {
   }
 }
 
+async function assertNoWarnCounter(page, label) {
+  const hit = await page.evaluate(() => {
+    const text = document.body?.innerText || "";
+    const patterns = [/uyarı sayacı/i, /uyarı\s*×/i, /uyarı\s*\+/i, /doz sayac/i];
+    return patterns.filter((re) => re.test(text)).map((re) => String(re));
+  });
+  if (hit.length) record(`${label}: warn-counter copy still visible (${hit.join(", ")})`);
+}
+
 async function run() {
   const browser = await chromium.launch({ headless: true });
   const desktop = await browser.newContext({
@@ -56,16 +65,60 @@ async function run() {
     if (msg.type() === "error") consoleErrors.push(msg.text());
   });
 
+  // Seed prefs so invite doesn't steal focus unexpectedly mid-route
+  await page.addInitScript(() => {
+    localStorage.setItem("lead21-tour-invite-v1", "1");
+    localStorage.setItem("lead21-theme-v1", "dark");
+    // Drop legacy demo caches so Excel v7 seed boots clean
+    for (const k of ["lead21-ops-v6", "lead21-ops-v5", "lead21-ops-v4", "lead21-ops-v3", "lead21-ops-v2"]) {
+      localStorage.removeItem(k);
+    }
+  });
+
   for (const route of ROUTES) {
     const res = await page.goto(BASE + route, { waitUntil: "networkidle" });
     if (!res || res.status() >= 400) record(`${route}: HTTP ${res?.status()}`);
     await page.waitForTimeout(250);
     await checkOverflow(page, `desktop ${route}`);
+    await assertNoWarnCounter(page, `desktop ${route}`);
     const broken = await page.evaluate(() =>
       [...document.images].filter((img) => !img.complete || img.naturalWidth === 0).map((i) => i.src),
     );
     if (broken.length) record(`${route}: broken images ${broken.join(", ")}`);
   }
+
+  // Theme toggle dark → light → dark
+  await page.goto(BASE + "/", { waitUntil: "networkidle" });
+  const lightBtn = page.locator('.theme-toggle:not(.compact) button:has-text("Açık")').first();
+  await lightBtn.click();
+  await page.waitForTimeout(200);
+  const themeLight = await page.evaluate(() => document.documentElement.getAttribute("data-theme"));
+  if (themeLight !== "light") record(`theme: expected light, got ${themeLight}`);
+  await checkOverflow(page, "desktop light /");
+  await page.screenshot({
+    path: path.join(MEDIA, "polish-light.png"),
+    fullPage: false,
+  });
+  await page.locator('.theme-toggle:not(.compact) button:has-text("Koyu")').first().click();
+  await page.waitForTimeout(150);
+  const themeDark = await page.evaluate(() => document.documentElement.getAttribute("data-theme"));
+  if (themeDark !== "dark") record(`theme: expected dark, got ${themeDark}`);
+
+  // Live tour open / next / finish
+  await page.getByRole("button", { name: "Canlı Rehber" }).first().click();
+  await page.waitForTimeout(400);
+  const tourOpen = await page.locator(".tour-root").count();
+  if (!tourOpen) record("tour: overlay did not open");
+  await page.screenshot({
+    path: path.join(MEDIA, "polish-guide.png"),
+    fullPage: false,
+  });
+  await page.getByRole("button", { name: "İleri" }).click();
+  await page.waitForTimeout(500);
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(200);
+  const tourClosed = await page.locator(".tour-root").count();
+  if (tourClosed) record("tour: Escape did not close overlay");
 
   // Yoğunluk interactions
   await page.goto(BASE + "/yogunluk-takvimi", { waitUntil: "networkidle" });
@@ -77,19 +130,38 @@ async function run() {
   await page.waitForTimeout(200);
   await page.locator(".ybl-suggest-card").first().click();
   const cards = await page.locator(".ybl-person-card").count();
-  // may be 0 if least-busy is empty day — click a busy mini day
   if (cards === 0) {
     const busy = page.locator(".ybl-mini-day").nth(20);
     await busy.click();
   }
   await page.waitForTimeout(200);
-  const lonelyDash = await page.locator(".ybl-person-card").evaluateAll((nodes) =>
-    nodes.some((n) => /^\s*·/.test(n.textContent || "")),
-  );
-  if (lonelyDash) record("admin person cards still start with lonely dash");
 
+  await page.goto(BASE + "/mail", { waitUntil: "networkidle" });
+  await assertNoWarnCounter(page, "mail");
+  const sendLabel = await page.locator("[data-tour='mail-send']").innerText();
+  if (/uyarı|sayac|\+1/i.test(sendLabel)) record(`mail send label polluted: ${sendLabel}`);
   await page.screenshot({
-    path: path.join(MEDIA, "polish-heatmap.png"),
+    path: path.join(MEDIA, "polish-mail.png"),
+    fullPage: false,
+  });
+
+  await page.goto(BASE + "/fellows", { waitUntil: "networkidle" });
+  await page.screenshot({
+    path: path.join(MEDIA, "polish-fellows.png"),
+    fullPage: false,
+  });
+
+  await page.goto(BASE + "/fellows/Atakan%20Turp%C3%A7u", { waitUntil: "networkidle" });
+  await assertNoWarnCounter(page, "fellow-detail");
+  await page.screenshot({
+    path: path.join(MEDIA, "polish-fellow-detail.png"),
+    fullPage: false,
+  });
+
+  await page.goto(BASE + "/mentorler", { waitUntil: "networkidle" });
+  await assertNoWarnCounter(page, "mentors");
+  await page.screenshot({
+    path: path.join(MEDIA, "polish-mentors.png"),
     fullPage: false,
   });
 
@@ -113,15 +185,18 @@ async function run() {
   if (!brandInDrawer) record("mobile drawer missing LEAD21 brand mark");
   const closeBtn = await page.locator("#side-nav .nav-close").isVisible();
   if (!closeBtn) record("mobile drawer missing close button");
+  const guideInDrawer = await page.locator("#side-nav .tour-trigger").isVisible();
+  if (!guideInDrawer) record("mobile drawer missing Canlı Rehber");
   await page.screenshot({
     path: path.join(MEDIA, "polish-mobile.png"),
     fullPage: false,
   });
 
-  for (const route of ["/puan", "/yogunluk-takvimi", "/plan", "/mentorler"]) {
+  for (const route of ["/puan", "/yogunluk-takvimi", "/plan", "/mentorler", "/mail", "/fellows"]) {
     await page.goto(BASE + route, { waitUntil: "networkidle" });
     await page.waitForTimeout(200);
     await checkOverflow(page, `mobile ${route}`);
+    await assertNoWarnCounter(page, `mobile ${route}`);
   }
 
   if (consoleErrors.length) {
@@ -130,11 +205,26 @@ async function run() {
 
   await browser.close();
 
+  // Source scan
+  const srcRoot = path.resolve("src");
+  const re = /uyarı sayacı|uyarı\s*×|uyarı\s*\+/;
+  function walk(dir) {
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, ent.name);
+      if (ent.isDirectory()) walk(p);
+      else if (/\.(tsx?|css|mjs|md)$/.test(ent.name)) {
+        const txt = fs.readFileSync(p, "utf8");
+        if (re.test(txt)) record(`source hit ${p}`);
+      }
+    }
+  }
+  walk(srcRoot);
+
   if (failures.length) {
     console.log(`\n${failures.length} failure(s)`);
     process.exit(1);
   }
-  console.log("SMOKE OK", ROUTES.length, "routes + mobile");
+  console.log("SMOKE OK", ROUTES.length, "routes + mobile + theme + tour");
 }
 
 run().catch((e) => {

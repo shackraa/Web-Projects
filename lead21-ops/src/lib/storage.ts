@@ -1,4 +1,12 @@
-const KEY = "lead21-ops-v6";
+/** v7: Erşen Excel canlı Skor snapshot — eski demo localStorage'ı düşür */
+const KEY = "lead21-ops-v7";
+const LEGACY_KEYS = [
+  "lead21-ops-v6",
+  "lead21-ops-v5",
+  "lead21-ops-v4",
+  "lead21-ops-v3",
+  "lead21-ops-v2",
+];
 
 export type Persisted = {
   /** Manuel puan override — yoksa aşamalardan türetilir */
@@ -12,15 +20,15 @@ export type Persisted = {
   mailLog: import("../data/seed").MailLog[];
 };
 
+function purgeLegacy() {
+  for (const k of LEGACY_KEYS) localStorage.removeItem(k);
+}
+
 export function loadState(): Partial<Persisted> | null {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) {
-      // eski sürümleri temizle; taze seed
-      localStorage.removeItem("lead21-ops-v5");
-      localStorage.removeItem("lead21-ops-v4");
-      localStorage.removeItem("lead21-ops-v3");
-      localStorage.removeItem("lead21-ops-v2");
+      purgeLegacy();
       return null;
     }
     return JSON.parse(raw) as Partial<Persisted>;
@@ -39,8 +47,5 @@ export function saveState(state: Persisted): void {
 
 export function clearState(): void {
   localStorage.removeItem(KEY);
-  localStorage.removeItem("lead21-ops-v5");
-  localStorage.removeItem("lead21-ops-v4");
-  localStorage.removeItem("lead21-ops-v3");
-  localStorage.removeItem("lead21-ops-v2");
+  purgeLegacy();
 }

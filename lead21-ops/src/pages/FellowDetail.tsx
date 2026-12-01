@@ -110,7 +110,6 @@ export function FellowDetail() {
   const sorunN = modules.filter((m) => m.health === "sorun").length;
   const yoldaN = modules.filter((m) => m.health === "yolda").length;
   const tamamN = modules.filter((m) => m.health === "tamam").length;
-  const dose = meta.warnCount ?? 0;
   const fellowMentors = mentors.filter((m) => m.fellow === fellowName);
 
   return (
@@ -204,13 +203,17 @@ export function FellowDetail() {
             {tot}
             <span className="stat-sub">/ {TOTAL_IDEAL}</span>
           </strong>
-          <span className="muted tiny">{pctLabel(barrierRatio(tot))}{low ? " · baraj altı" : ""}</span>
+          <span className="stat-meta muted tiny">
+            {pctLabel(barrierRatio(tot))}
+            {low ? " · baraj altı" : " · baraj üstü"}
+          </span>
         </div>
         <div className="stat">
           <span className="stat-label">Teslim</span>
           <strong>
             {comp.doneCount}/{comp.dueCount}
           </strong>
+          <span className="stat-meta muted tiny">plan kalemi</span>
         </div>
         <div className="stat">
           <span className="stat-label">Modül</span>
@@ -221,12 +224,15 @@ export function FellowDetail() {
             <span className="muted"> / </span>
             <span className="danger">{sorunN}</span>
           </strong>
-          <span className="muted tiny">tamam · yolda · sorun</span>
+          <span className="stat-meta muted tiny">tamam · yolda · sorun</span>
         </div>
         <div className="stat">
-          <span className="stat-label">Uyarı maili</span>
-          <strong className={dose ? "warn" : undefined}>{dose}</strong>
-          <span className="muted tiny">kaç kez gönderildi</span>
+          <span className="stat-label">Durum / Baraj</span>
+          <strong className={low ? "danger" : "ok"}>{low ? "Altında" : "Hedefte"}</strong>
+          <span className="stat-meta muted tiny">
+            {uni.short !== "—" ? uni.short : "Üniversite"}
+            {activeExams.length ? " · sınavda" : ""}
+          </span>
         </div>
       </div>
 

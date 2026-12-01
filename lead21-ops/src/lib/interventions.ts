@@ -20,7 +20,6 @@ export type Intervention = {
   kind: InterventionKind;
   reason: string;
   detail: string;
-  dose: number;
   mailChainId: string;
   planId?: string;
   moduleCode?: string;
@@ -33,7 +32,6 @@ export function buildInterventions(opts: {
   stages: StageProgress[];
   activities: Activity[];
   mentors: MentorMatch[];
-  warnCounts: Record<string, number>;
   today?: string;
 }): Intervention[] {
   const today = opts.today ?? new Date().toISOString().slice(0, 10);
@@ -41,7 +39,6 @@ export function buildInterventions(opts: {
   let n = 0;
 
   for (const fellow of FELLOWS_10) {
-    const dose = opts.warnCounts[fellow] ?? 0;
     const tot = fellowTotal(opts.scores[fellow], opts.bonuses, fellow);
     if (underBarrier(tot)) {
       n += 1;
@@ -51,9 +48,8 @@ export function buildInterventions(opts: {
         kind: "baraj",
         reason: "%80 baraj altı",
         detail: `Puan ${tot} (${Math.round(barrierRatio(tot) * 1000) / 10}%)`,
-        dose,
         mailChainId: "baraj-mario",
-        priority: 100 + (PERIOD_GAP(barrierRatio(tot)) ) - dose,
+        priority: 100 + PERIOD_GAP(barrierRatio(tot)),
       });
     }
 
@@ -67,10 +63,9 @@ export function buildInterventions(opts: {
         kind: "sorun",
         reason: `${mod?.label ?? iss.moduleCode} sorunu`,
         detail: iss.issue || iss.note || "Sorun işaretli",
-        dose,
         mailChainId: "disiplin-mario",
         moduleCode: iss.moduleCode,
-        priority: 80 - dose,
+        priority: 80,
       });
     }
 
@@ -83,16 +78,17 @@ export function buildInterventions(opts: {
         kind: "eksik",
         reason: "Eksik teslim",
         detail: `${m.title} · ${formatTrDate(m.due)}`,
-        dose,
         mailChainId: "eksik-mario",
         planId: m.id,
         moduleCode: m.pointsCode,
-        priority: 60 - dose,
+        priority: 60,
       });
     }
 
     const mentorProblems = opts.mentors.filter(
-      (m) => m.fellow === fellow && (m.status === "sorun" || (m.status !== "yapildi" && m.targetAt < today)),
+      (m) =>
+        m.fellow === fellow &&
+        (m.status === "sorun" || (m.status !== "yapildi" && m.targetAt < today)),
     );
     for (const m of mentorProblems.slice(0, 2)) {
       n += 1;
@@ -105,15 +101,13 @@ export function buildInterventions(opts: {
           m.status === "sorun"
             ? m.note || "Mentör sorun"
             : `${m.mentorName} · hedef ${formatTrDate(m.targetAt)} (gecikti)`,
-        dose,
         mailChainId: "mentor-mario",
         moduleCode: "mentorluk",
-        priority: 70 - dose,
+        priority: 70,
       });
     }
   }
 
-  // Aynı fellow için en yüksek öncelikli 2 kayıt
   const byFellow = new Map<string, Intervention[]>();
   for (const i of out) {
     const list = byFellow.get(i.fellow) ?? [];

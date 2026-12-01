@@ -2,12 +2,17 @@ import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Breadcrumbs } from "../components/Breadcrumbs";
 import { PageTitle } from "../components/PageTitle";
-import { FELLOWS_10, MAIL_CHAINS, MAIL_TEMPLATES, PLAN_ITEMS } from "../data/seed";
+import { FELLOWS_10, MAIL_CHAINS, MAIL_TEMPLATES, PLAN_ITEMS, TOTAL_IDEAL } from "../data/seed";
+import { universityForFellow } from "../data/examWeeks";
 import { fillTemplate, fellowsMissing } from "../lib/plan";
+import { barrierRatio, fellowTotal, pctLabel, underBarrier } from "../lib/scoring";
+import { formatTrDate } from "../lib/dates";
 import { useStore } from "../state";
 
+type RecipFilter = "all" | "baraj" | "mentor";
+
 export function MailPage() {
-  const { fellows, activities, mailLog, addMailLog, bumpWarn } = useStore();
+  const { fellows, activities, mailLog, addMailLog, scores, bonuses, mentors } = useStore();
   const [params] = useSearchParams();
   const [mode, setMode] = useState<"zincir" | "tek">("zincir");
   const [chainId, setChainId] = useState(MAIL_CHAINS[0].id);
@@ -20,33 +25,55 @@ export function MailPage() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [msgTone, setMsgTone] = useState<"ok" | "warn" | "danger">("ok");
+  const [q, setQ] = useState("");
+  const [filter, setFilter] = useState<RecipFilter>("all");
 
   const chain = MAIL_CHAINS.find((c) => c.id === chainId) ?? MAIL_CHAINS[0];
   const step = chain.steps.find((s) => s.level === stepLevel) ?? chain.steps[0];
   const tpl = MAIL_TEMPLATES.find((t) => t.id === templateId) ?? MAIL_TEMPLATES[0];
   const plan = PLAN_ITEMS.find((p) => p.id === planId);
+  const today = new Date().toISOString().slice(0, 10);
 
   const missingForPlan = useMemo(
     () => (planId ? fellowsMissing(activities, planId) : []),
     [activities, planId],
   );
 
-  // Sync from URL whenever Erşen comes from Bu ay / Fellow “Yaz”
+  const mentorLate = useMemo(() => {
+    const set = new Set<string>();
+    for (const m of mentors) {
+      if (m.status !== "yapildi" && (m.status === "sorun" || m.targetAt < today)) {
+        set.add(m.fellow);
+      }
+    }
+    return set;
+  }, [mentors, today]);
+
+  const recipients = useMemo(() => {
+    const ql = q.trim().toLocaleLowerCase("tr");
+    return FELLOWS_10.filter((f) => {
+      const low = underBarrier(fellowTotal(scores[f], bonuses, f));
+      if (filter === "baraj" && !low) return false;
+      if (filter === "mentor" && !mentorLate.has(f)) return false;
+      if (!ql) return true;
+      const meta = fellows.find((x) => x.name === f);
+      return (
+        f.toLocaleLowerCase("tr").includes(ql) ||
+        (meta?.email ?? "").toLocaleLowerCase("tr").includes(ql)
+      );
+    });
+  }, [q, filter, scores, bonuses, fellows, mentorLate]);
+
   useEffect(() => {
     const fellow = params.get("fellow");
     const chainQ = params.get("chain");
     const planQ = params.get("plan");
-    const doseQ = params.get("dose");
     if (fellow) setSelected([decodeURIComponent(fellow)]);
     if (chainQ && MAIL_CHAINS.some((c) => c.id === chainQ)) {
       setChainId(chainQ);
       setMode("zincir");
     }
     if (planQ && PLAN_ITEMS.some((p) => p.id === planQ)) setPlanId(planQ);
-    if (doseQ) {
-      const d = Number(doseQ);
-      if (Number.isFinite(d)) setStepLevel(Math.min(3, Math.max(1, d)));
-    }
   }, [params]);
 
   function applyContent(toFellow?: string) {
@@ -74,6 +101,15 @@ export function MailPage() {
     setSelected((prev) => (prev.includes(name) ? prev.filter((x) => x !== name) : [...prev, name]));
   }
 
+  const lastSentForSelected = useMemo(() => {
+    if (selected.length !== 1) return null;
+    const name = selected[0];
+    return (
+      mailLog.find((m) => m.to.some((t) => t.includes(name) || fellows.find((f) => f.name === name)?.email === t)) ??
+      null
+    );
+  }, [mailLog, selected, fellows]);
+
   async function send() {
     if (!selected.length) {
       setMsg("Alıcı seç.");
@@ -89,12 +125,9 @@ export function MailPage() {
         kalem: plan?.title,
         deadline: plan?.due,
       };
-      // Edited subject/body are the source of truth (per-recipient name fill on template fallback)
       const sub =
         subject.trim() ||
-        (mode === "zincir"
-          ? fillTemplate(step.subject, vars)
-          : fillTemplate(tpl.subject, vars));
+        (mode === "zincir" ? fillTemplate(step.subject, vars) : fillTemplate(tpl.subject, vars));
       const bod =
         body.trim() ||
         (mode === "zincir" ? fillTemplate(step.body, vars) : fillTemplate(tpl.body, vars));
@@ -130,19 +163,16 @@ export function MailPage() {
             (mode === "zincir" ? `${chain.label} · seviye ${step.level}` : undefined) ??
             data.detail,
         });
-        bumpWarn(p.name);
       }
       if (sendMode === "gonderildi") {
         setMsgTone("ok");
-        setMsg(`${payloads.length} mail gönderildi. Uyarı sayacı +1.`);
+        setMsg(`${payloads.length} mail gönderildi.`);
       } else if (sendMode === "hata") {
         setMsgTone("danger");
         setMsg(`Gönderim hatası: ${data.detail ?? res.status}`);
       } else {
         setMsgTone("warn");
-        setMsg(
-          `${payloads.length} mail örnek moda kaydedildi. Uyarı sayacı +1 (canlı gönderim kapalı).`,
-        );
+        setMsg(`${payloads.length} mail örnek moda kaydedildi (canlı gönderim kapalı).`);
       }
     } catch (e) {
       for (const p of payloads) {
@@ -154,7 +184,6 @@ export function MailPage() {
           mode: "ornek",
           detail: String(e),
         });
-        bumpWarn(p.name);
       }
       setMsgTone("warn");
       setMsg("Örnek log kaydedildi — canlı gönderim şu an kapalı.");
@@ -171,8 +200,7 @@ export function MailPage() {
         <div>
           <h1>Mail zinciri</h1>
           <p className="lede">
-            Şimdi: alıcıları seç, seviyeyi belirle, gönder (veya panoya kopyala). “Uyarı ×N” =
-            bu fellow’a kaç kez müdahale maili gitti.
+            Alıcı seç, şablonu kontrol et, gönder. Son gönderimler aşağıda loglanır.
           </p>
         </div>
         <div className="toolbar">
@@ -181,7 +209,7 @@ export function MailPage() {
             className={`chip ${mode === "zincir" ? "active" : ""}`}
             onClick={() => setMode("zincir")}
           >
-            Aşamalı uyarı
+            Aşamalı zincir
           </button>
           <button
             type="button"
@@ -196,6 +224,35 @@ export function MailPage() {
       <div className="grid-2">
         <section className="panel">
           <h2>Alıcılar</h2>
+          <div className="queue-toolbar">
+            <input
+              className="input fellow-search"
+              placeholder="İsim ara…"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              aria-label="Alıcı ara"
+            />
+            <div className="filter-seg" role="tablist" aria-label="Alıcı filtresi">
+              {(
+                [
+                  ["all", "Tümü"],
+                  ["baraj", "Baraj altı"],
+                  ["mentor", "Mentör geciken"],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={filter === id}
+                  className={`filter-chip ${filter === id ? "active" : ""}`}
+                  onClick={() => setFilter(id)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
           <div className="toolbar wrap">
             <button
               type="button"
@@ -205,20 +262,22 @@ export function MailPage() {
             >
               Bu kalemde eksikler ({missingForPlan.length})
             </button>
-            <button type="button" className="chip" onClick={() => setSelected([...FELLOWS_10])}>
-              Tümü
+            <button type="button" className="chip" onClick={() => setSelected([...recipients])}>
+              Görünenleri seç
             </button>
             <button type="button" className="chip" onClick={() => setSelected([])}>
               Temizle
             </button>
           </div>
           <div className="recipient-grid">
-            {FELLOWS_10.map((f) => {
+            {recipients.map((f) => {
               const meta = fellows.find((x) => x.name === f);
-              const dose = meta?.warnCount ?? 0;
               const on = selected.includes(f);
+              const tot = fellowTotal(scores[f], bonuses, f);
+              const low = underBarrier(tot);
+              const uni = universityForFellow(f);
               return (
-                <label key={f} className={`recipient-card ${on ? "on" : ""} ${dose ? "has-dose" : ""}`}>
+                <label key={f} className={`recipient-card ${on ? "on" : ""}`}>
                   <input
                     type="checkbox"
                     className="sr-only"
@@ -230,22 +289,30 @@ export function MailPage() {
                   </span>
                   <span className="recipient-body">
                     <span className="recipient-name">{f}</span>
-                    {dose > 0 ? (
-                      <span className="badge warn" title="Kaç kez uyarı maili gönderildi">
-                        uyarı ×{dose}
-                      </span>
-                    ) : (
-                      <span className="muted tiny">henüz uyarı yok</span>
-                    )}
+                    <span className="muted tiny">
+                      {uni.short !== "—" ? uni.short : "—"} · {tot}/{TOTAL_IDEAL} (
+                      {pctLabel(barrierRatio(tot))})
+                      {low ? " · baraj altı" : ""}
+                      {mentorLate.has(f) ? " · mentör geciken" : ""}
+                    </span>
                   </span>
                 </label>
               );
             })}
           </div>
+          {recipients.length === 0 && <p className="muted">Eşleşen fellow yok.</p>}
         </section>
 
         <section className="panel">
-          <h2>{mode === "zincir" ? "Uyarı seviyesi" : "Şablon"}</h2>
+          <h2>{mode === "zincir" ? "Zincir seviyesi" : "Şablon"}</h2>
+          {selected.length === 1 && (
+            <p className="mail-preview-head muted tiny">
+              Seçili: <strong className="text-strong">{selected[0]}</strong>
+              {lastSentForSelected
+                ? ` · son gönderim ${formatTrDate(lastSentForSelected.at.slice(0, 10))}`
+                : " · henüz gönderim yok"}
+            </p>
+          )}
           <div className="form-col">
             {mode === "zincir" ? (
               <>
@@ -310,8 +377,14 @@ export function MailPage() {
               value={body}
               onChange={(e) => setBody(e.target.value)}
             />
-            <button type="button" className="btn" disabled={busy} onClick={send}>
-              {busy ? "Gönderiliyor…" : "Gönder (uyarı sayacı +1)"}
+            <button
+              type="button"
+              className="btn mail-send"
+              disabled={busy}
+              onClick={send}
+              data-tour="mail-send"
+            >
+              {busy ? "Gönderiliyor…" : "Gönder"}
             </button>
             {msg && <p className={`send-banner ${msgTone}`}>{msg}</p>}
           </div>
@@ -329,7 +402,7 @@ export function MailPage() {
                 <div>
                   <strong>{m.subject}</strong>
                   <span className="muted block tiny">
-                    {m.at.slice(0, 16)} · {m.to.join(", ")}
+                    {formatTrDate(m.at.slice(0, 10))} · {m.to.join(", ")}
                     {m.detail ? ` · ${m.detail}` : ""}
                   </span>
                 </div>

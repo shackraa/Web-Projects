@@ -1,6 +1,7 @@
 /** 10. dönem kaynak verisi — xlsx + Notion + Erşen anlatımı */
 
 import { FELLOW_SCHOOLS, UNIVERSITIES } from "./examWeeks";
+import { EXCEL_CATEGORY_SCORES, EXCEL_SKOR_PCT } from "./excelSnapshot";
 
 export const PERIOD = {
   name: "10. Dönem",
@@ -274,30 +275,19 @@ export const DEFAULT_TASKS: OpsTask[] = [
   },
 ];
 
-/** Deterministik demo puan — çoğu %80 üstü, 3 fellow baraj altı */
+/** Erşen Excel canlı Skor % → kategori dağılımı (ideal 925) */
 export function seedScores(): Record<string, Record<string, number>> {
   const out: Record<string, Record<string, number>> = {};
-  FELLOWS_10.forEach((name, i) => {
-    const row: Record<string, number> = {};
-    // Full-year completion mix so baraj anlamlı: ~0.86–0.98
-    const factor = 0.88 + ((i * 7) % 11) / 100;
-    for (const cat of SCORE_CATEGORIES) {
-      const wobble = 0.92 + ((i * 3 + cat.ideal) % 10) / 100;
-      const raw = Math.round(cat.ideal * factor * wobble);
-      row[cat.code] = Math.min(cat.ideal, Math.max(0, raw));
-    }
-    // 3 fellow baraj altına düşür (demo)
-    if (i === 2 || i === 6 || i === 14) {
-      row.slj = Math.round((row.slj ?? 0) * 0.35);
-      row.mentorluk = Math.round((row.mentorluk ?? 0) * 0.4);
-      row.ekip_ici = Math.round((row.ekip_ici ?? 0) * 0.25);
-      row.sektorel = Math.round((row.sektorel ?? 0) * 0.3);
-      row.summit2 = Math.round((row.summit2 ?? 0) * 0.2);
-    }
-    out[name] = row;
-  });
+  for (const name of FELLOWS_10) {
+    const row = EXCEL_CATEGORY_SCORES[name] ?? {};
+    const full: Record<string, number> = {};
+    for (const cat of SCORE_CATEGORIES) full[cat.code] = row[cat.code] ?? 0;
+    out[name] = full;
+  }
   return out;
 }
+
+export { EXCEL_SKOR_PCT };
 
 export type BonusEntry = {
   id: string;
@@ -307,22 +297,8 @@ export type BonusEntry = {
   at: string;
 };
 
-export const DEFAULT_BONUSES: BonusEntry[] = [
-  {
-    id: "b1",
-    fellow: "Atakan Turpçu",
-    points: 5,
-    reason: "SLJ demo day ekstra katkı",
-    at: "2026-10-16",
-  },
-  {
-    id: "b2",
-    fellow: "Zeynep Rodoplu",
-    points: 3,
-    reason: "LEAD Talks konuşmacı önerisi",
-    at: "2026-09-20",
-  },
-];
+/** Excel Bonus sütunu şu an boş — demo bonus yok */
+export const DEFAULT_BONUSES: BonusEntry[] = [];
 
 export type FellowMeta = {
   name: string;
@@ -330,22 +306,20 @@ export type FellowMeta = {
   notes: string;
   email?: string;
   phone?: string;
-  /** Kaç kez uyarı / müdahale yapıldı (doz) */
-  warnCount?: number;
   universityId?: string;
   university?: string;
   department?: string;
 };
 
 export function seedFellowMeta(): FellowMeta[] {
-  return FELLOWS_10.map((name, i) => {
+  return FELLOWS_10.map((name) => {
     const school = FELLOW_SCHOOLS[name];
     const uni = school ? UNIVERSITIES[school.universityId] : undefined;
+    const pct = EXCEL_SKOR_PCT[name] ?? 0;
     return {
       name,
-      status: i === 2 || i === 6 || i === 14 ? "uyari" : "aktif",
-      notes: "",
-      warnCount: i === 2 || i === 6 || i === 14 ? 1 : 0,
+      status: pct < 80 ? "uyari" : "aktif",
+      notes: pct ? `Excel Skor ${pct}%` : "",
       universityId: school?.universityId,
       university: uni?.name,
       department: school?.department,
@@ -638,67 +612,37 @@ export function moduleStages(moduleCode: string): { code: string; label: string;
   }));
 }
 
-/** Demo aşama ilerlemeleri + sorunlar */
+/** Aşama durumu Excel kategori puanından türetilir (uydurma sorun yok) */
 export function seedStages(): StageProgress[] {
   const out: StageProgress[] = [];
   let n = 0;
-  const asOf = "2026-11-18";
+  const scores = seedScores();
   for (const fellow of FELLOWS_10) {
-    const fi = FELLOWS_10.indexOf(fellow);
-    const troubled = fi === 2 || fi === 6 || fi === 14;
     for (const cat of SCORE_CATEGORIES) {
       const stages = moduleStages(cat.code);
-      // Geçmiş odaklı: yıl sonu modülleri (summit3, kapanış) bekliyor
-      const lateModules = ["summit3", "kurucu_kapanis", "gelistirme"];
+      const earned = scores[fellow]?.[cat.code] ?? 0;
+      const ratio = cat.ideal > 0 ? earned / cat.ideal : 0;
       stages.forEach((st, si) => {
         n += 1;
-        let status: StageStatus = "yapildi";
-        let issue: string | undefined;
+        let status: StageStatus = "bekliyor";
+        let at: string | undefined;
         let note: string | undefined;
-        let at: string | undefined = `2026-${String(Math.min(10, 1 + si)).padStart(2, "0")}-${String(10 + (si % 18)).padStart(2, "0")}`;
-
-        if (lateModules.includes(cat.code)) {
+        const stageCut = (si + 1) / stages.length;
+        if (ratio <= 0.001) {
           status = "bekliyor";
-          at = undefined;
-        } else if (
-          troubled &&
-          (cat.code === "slj" ||
-            cat.code === "sektorel" ||
-            cat.code === "mentorluk" ||
-            cat.code === "ekip_ici" ||
-            cat.code === "summit2" ||
-            cat.code === "lead_talks")
-        ) {
-          // Baraj altı demo: kritik modüllerde yarısından sonrası sorun/eksik
-          const cut = Math.max(1, Math.floor(stages.length * 0.45));
-          if (si >= cut) {
-            status = "sorun";
-            issue =
-              cat.code === "slj"
-                ? "Sprint/final gecikmesi — WA uyarısı yapıldı"
-                : cat.code === "sektorel"
-                  ? "Final rapor deadline riski (Kasım sonu)"
-                  : cat.code === "mentorluk"
-                    ? "2. mentör görüşmesi ayarlanmadı"
-                    : cat.code === "ekip_ici"
-                      ? "Foto/not yok — kamera kuralı"
-                      : cat.code === "summit2"
-                        ? "Summit 2 katılım/form eksiği"
-                        : "LEAD Talks katılım kaydı yok";
-            at = asOf;
-          } else if (si === cut - 1) {
-            status = "devam";
-            note = "Devam ediyor";
-          }
-        } else if ((fi + si) % 13 === 0 && cat.code === "lead_talks") {
-          status = "bekliyor";
-          at = undefined;
-          note = "Katılım kaydı yok";
-        } else if ((fi + si) % 17 === 0 && cat.code === "ekip_ici" && si >= 6) {
+        } else if (ratio >= 0.999) {
+          status = "yapildi";
+          at = "2026-10-01";
+        } else if (stageCut <= ratio) {
+          status = "yapildi";
+          at = "2026-09-15";
+        } else if (stageCut - 1 / stages.length < ratio) {
           status = "devam";
-          note = "Foto/not bekleniyor";
+          note = "Excel’de kısmi puan";
+          at = "2026-11-01";
+        } else {
+          status = "bekliyor";
         }
-
         out.push({
           id: `s-${n}`,
           fellow,
@@ -707,7 +651,6 @@ export function seedStages(): StageProgress[] {
           status,
           at,
           note,
-          issue,
         });
       });
     }

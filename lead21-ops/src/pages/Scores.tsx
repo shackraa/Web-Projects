@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Breadcrumbs } from "../components/Breadcrumbs";
-import { Check } from "../components/Check";
 import { PageTitle } from "../components/PageTitle";
 import { useToast } from "../components/Toast";
 import { FELLOWS_10, SCORE_CATEGORIES, TOTAL_IDEAL } from "../data/seed";
@@ -16,17 +15,21 @@ import {
 } from "../lib/scoring";
 import { useStore } from "../state";
 
+type Filter = "all" | "low" | "ontrack";
+
 export function Scores() {
   const toast = useToast();
   const { scores, bonuses, setScore, addBonus, removeBonus } = useStore();
   const [fellow, setFellow] = useState<string>(FELLOWS_10[0]);
   const [points, setPoints] = useState("5");
   const [reason, setReason] = useState("");
-  const [onlyLow, setOnlyLow] = useState(false);
+  const [q, setQ] = useState("");
+  const [filter, setFilter] = useState<Filter>("all");
 
   const avg = teamAverage(scores, bonuses, FELLOWS_10);
 
   const rows = useMemo(() => {
+    const ql = q.trim().toLocaleLowerCase("tr");
     return FELLOWS_10.map((f) => {
       const total = fellowTotal(scores[f], bonuses, f);
       return {
@@ -37,9 +40,22 @@ export function Scores() {
         low: underBarrier(total),
       };
     })
-      .filter((r) => (onlyLow ? r.low : true))
-      .sort((a, b) => b.total - a.total);
-  }, [scores, bonuses, onlyLow]);
+      .filter((r) => {
+        if (filter === "low" && !r.low) return false;
+        if (filter === "ontrack" && r.low) return false;
+        if (!ql) return true;
+        return r.name.toLocaleLowerCase("tr").includes(ql);
+      })
+      .sort((a, b) => a.total - b.total);
+  }, [scores, bonuses, filter, q]);
+
+  const counts = useMemo(() => {
+    let low = 0;
+    for (const f of FELLOWS_10) {
+      if (underBarrier(fellowTotal(scores[f], bonuses, f))) low += 1;
+    }
+    return { all: FELLOWS_10.length, low, ontrack: FELLOWS_10.length - low };
+  }, [scores, bonuses]);
 
   function download() {
     const csv = exportCsv(FELLOWS_10, scores, bonuses);
@@ -60,17 +76,12 @@ export function Scores() {
         <div>
           <h1>Puan Durumu</h1>
           <p className="lede">
-            Şimdi: baraj altındakileri bul, bonus ekle, hücreleri güncelle. Toplam ideal{" "}
+            Erşen Excel canlı Skor. Gerçekleşen toplam / yıl sonu ideal{" "}
             <strong>{TOTAL_IDEAL}</strong> · ekip ort. <strong>{Math.round(avg)}</strong> · baraj
             %80 (bonus hariç).
           </p>
         </div>
         <div className="toolbar">
-          <Check
-            checked={onlyLow}
-            onChange={setOnlyLow}
-            label="%80 altı"
-          />
           <button
             type="button"
             className="btn"
@@ -83,6 +94,36 @@ export function Scores() {
           </button>
         </div>
       </header>
+
+      <div className="queue-toolbar mb">
+        <input
+          className="input fellow-search"
+          placeholder="Fellow ara…"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          aria-label="Puan tablosunda ara"
+        />
+        <div className="filter-seg" role="tablist" aria-label="Puan filtresi">
+          {(
+            [
+              ["all", `Tümü (${counts.all})`],
+              ["low", `Baraj altı (${counts.low})`],
+              ["ontrack", `Hedefte (${counts.ontrack})`],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={filter === id}
+              className={`filter-chip ${filter === id ? "active" : ""}`}
+              onClick={() => setFilter(id)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
 
       <section className="panel mb">
         <h2>Bonus ekle</h2>
@@ -146,8 +187,8 @@ export function Scores() {
         )}
       </section>
 
-      <div className="table-wrap scroll-x">
-        <table className="table dense">
+      <div className="table-wrap scroll-x" data-tour="scores-table">
+        <table className="table dense sticky-first">
           <thead>
             <tr>
               <th>Fellow</th>
@@ -164,7 +205,7 @@ export function Scores() {
           <tbody>
             {rows.map((r) => (
               <tr key={r.name} className={r.low ? "row-warn" : undefined}>
-                <td>
+                <td className="sticky-col">
                   <Link className="name-link" to={`/fellows/${encodeURIComponent(r.name)}`}>
                     {r.name}
                   </Link>
