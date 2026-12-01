@@ -5,6 +5,7 @@ import { Dashboard } from "./pages/Dashboard";
 import { FaqPage } from "./pages/Faq";
 import { FellowDetail } from "./pages/FellowDetail";
 import { Fellows } from "./pages/Fellows";
+import { HubPage } from "./pages/Hub";
 import { MailPage } from "./pages/Mail";
 import { MentorsPage } from "./pages/Mentors";
 import { NotFound } from "./pages/NotFound";
@@ -13,13 +14,16 @@ import { Rapport } from "./pages/Rapport";
 import { Scores } from "./pages/Scores";
 import { Tasks } from "./pages/Tasks";
 import { YearPlan } from "./pages/YearPlan";
+import { YenibirliderEmbed } from "./pages/YenibirliderEmbed";
 import { useStore } from "./state";
 
 const NAV = [
   { to: "/", label: "Bu ay", end: true },
+  { to: "/hub", label: "Yenibirlider" },
+  { to: "/ybl-puan", label: "Yenibirlider / puan durumu" },
   { to: "/fellows", label: "Fellow’lar" },
   { to: "/mentorler", label: "Mentörler" },
-  { to: "/puan", label: "Puan" },
+  { to: "/puan", label: "Taze puan" },
   { to: "/mail", label: "Mail zinciri" },
   { to: "/plan", label: "Yıllık plan" },
   { to: "/rapor", label: "Rapor" },
@@ -114,6 +118,8 @@ export default function App() {
       <main className="main">
         <Routes>
           <Route path="/" element={<Dashboard />} />
+          <Route path="/hub" element={<HubPage />} />
+          <Route path="/ybl-puan" element={<YenibirliderEmbed />} />
           <Route path="/plan" element={<YearPlan />} />
           <Route path="/rapor" element={<Rapport />} />
           <Route path="/fellows" element={<Fellows />} />

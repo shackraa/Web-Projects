@@ -1,5 +1,7 @@
 /** 10. dönem kaynak verisi — xlsx + Notion + Erşen anlatımı */
 
+import { FELLOW_SCHOOLS, UNIVERSITIES } from "./examWeeks";
+
 export const PERIOD = {
   name: "10. Dönem",
   year: 2026,
@@ -330,26 +332,36 @@ export type FellowMeta = {
   phone?: string;
   /** Kaç kez uyarı / müdahale yapıldı (doz) */
   warnCount?: number;
+  universityId?: string;
+  university?: string;
+  department?: string;
 };
 
 export function seedFellowMeta(): FellowMeta[] {
-  return FELLOWS_10.map((name, i) => ({
-    name,
-    status: i === 2 || i === 6 || i === 14 ? "uyari" : "aktif",
-    notes: "",
-    warnCount: i === 2 || i === 6 || i === 14 ? 1 : 0,
-    email: `${name
-      .toLowerCase()
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .replace(/ı/g, "i")
-      .replace(/ğ/g, "g")
-      .replace(/ü/g, "u")
-      .replace(/ş/g, "s")
-      .replace(/ö/g, "o")
-      .replace(/ç/g, "c")
-      .replace(/\s+/g, ".")}@ornek.lead21`,
-  }));
+  return FELLOWS_10.map((name, i) => {
+    const school = FELLOW_SCHOOLS[name];
+    const uni = school ? UNIVERSITIES[school.universityId] : undefined;
+    return {
+      name,
+      status: i === 2 || i === 6 || i === 14 ? "uyari" : "aktif",
+      notes: "",
+      warnCount: i === 2 || i === 6 || i === 14 ? 1 : 0,
+      universityId: school?.universityId,
+      university: uni?.name,
+      department: school?.department,
+      email: `${name
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/ı/g, "i")
+        .replace(/ğ/g, "g")
+        .replace(/ü/g, "u")
+        .replace(/ş/g, "s")
+        .replace(/ö/g, "o")
+        .replace(/ç/g, "c")
+        .replace(/\s+/g, ".")}@ornek.lead21`,
+    };
+  });
 }
 
 export type MentorKind = "LM" | "UDY" | "SM" | "Global";

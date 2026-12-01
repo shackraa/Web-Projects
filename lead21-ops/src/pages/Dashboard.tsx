@@ -12,6 +12,7 @@ import {
   SPECIAL_DATES,
   TOTAL_IDEAL,
 } from "../data/seed";
+import { universityForFellow, windowsInMonth } from "../data/examWeeks";
 import { buildInterventions, heatmapCell } from "../lib/interventions";
 import {
   barrierRatio,
@@ -95,7 +96,7 @@ export function Dashboard() {
           <p className="eyebrow">Erşen · {PERIOD.name}</p>
           <h1>Bu ay · {flow.month}</h1>
           <p className="lede">
-            Bu ayın odakları, kim müdahale bekliyor, kritik modüllerde durum.
+            Bu ayın odakları, kim müdahale bekliyor, sınav çakışması riski.
           </p>
         </div>
         <div className="stat-pills">
@@ -177,8 +178,11 @@ export function Dashboard() {
             <p className="muted">Şu an kritik müdahale yok.</p>
           ) : (
             <ul className="pick-list">
-              {interventions.slice(0, 12).map((i) => (
-                <li key={i.id} className="pick-row">
+              {interventions.slice(0, 12).map((i) => {
+                const uni = universityForFellow(i.fellow);
+                const examHit = windowsInMonth(uni, month).length > 0;
+                return (
+                <li key={i.id} className={`pick-row ${examHit ? "exam-risk" : ""}`}>
                   <Link
                     className="pick-main"
                     to={`/fellows/${encodeURIComponent(i.fellow)}`}
@@ -187,9 +191,11 @@ export function Dashboard() {
                     <span className="muted block tiny">
                       {i.reason} · {i.detail}
                       {i.dose > 0 ? ` · uyarı ×${i.dose}` : ""}
+                      {examHit ? ` · ${uni.short} sınav ayı` : ""}
                     </span>
                   </Link>
                   <div className="intervene-actions">
+                    {examHit && <span className="badge danger">sınav</span>}
                     <span className={`badge ${i.kind === "baraj" || i.kind === "sorun" ? "danger" : "warn"}`}>
                       {KIND_LABEL[i.kind] ?? i.kind}
                     </span>
@@ -203,7 +209,8 @@ export function Dashboard() {
                     </Link>
                   </div>
                 </li>
-              ))}
+              );
+              })}
             </ul>
           )}
         </section>

@@ -1,7 +1,13 @@
 import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Breadcrumbs } from "../components/Breadcrumbs";
+import { ExamBadge, ExamEmpty } from "../components/ExamBadge";
 import { PageTitle } from "../components/PageTitle";
+import {
+  formatExamRange,
+  schoolForFellow,
+  universityForFellow,
+} from "../data/examWeeks";
 import {
   PLAN_ITEMS,
   SCORE_CATEGORIES,
@@ -61,6 +67,14 @@ export function FellowDetail() {
       ),
     [fellowName, stages, row, activities],
   );
+  const school = schoolForFellow(fellowName);
+  const uni = universityForFellow(fellowName);
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const activeExams = uni.windows.filter((w) => w.start <= todayIso && todayIso <= w.end);
+  const nearExams = uni.windows.filter((w) => w.end >= todayIso).slice(0, 4);
+  const planConflicts = PLAN_ITEMS.filter((p) =>
+    uni.windows.some((w) => p.due >= w.start && p.due <= w.end),
+  ).slice(0, 6);
 
   // Start on overview: no module open until Erşen picks one
   const [openMod, setOpenMod] = useState<string | null>(null);
@@ -123,7 +137,8 @@ export function FellowDetail() {
               <p className="eyebrow">Fellow dosyası</p>
               <h1>{fellowName}</h1>
               <p className="lede tight">
-                Önce modül özeti — birine tıklayınca aşama detayı açılır.
+                {uni.short !== "—" ? `${uni.name}` : "Üniversite bilinmiyor"}
+                {school?.department ? ` · ${school.department}` : ""}
               </p>
             </div>
           </div>
@@ -137,6 +152,50 @@ export function FellowDetail() {
           </Link>
         </div>
       </header>
+
+      <section className={`panel mb exam-panel ${activeExams.length ? "is-hot" : ""}`}>
+        <div className="panel-head">
+          <div>
+            <p className="eyebrow">Sınav haftası</p>
+            <h2>{uni.short !== "—" ? uni.short : "Üniversite"} · 2025–26</h2>
+          </div>
+          {activeExams.length > 0 && <span className="badge danger">şu an sınav</span>}
+        </div>
+        {uni.windows.length === 0 ? (
+          <ExamEmpty />
+        ) : (
+          <div className="exam-row">
+            {(nearExams.length ? nearExams : uni.windows.slice(0, 4)).map((w) => (
+              <ExamBadge
+                key={w.id}
+                window={w}
+                conflict={planConflicts.some((p) => p.due >= w.start && p.due <= w.end)}
+              />
+            ))}
+          </div>
+        )}
+        {planConflicts.length > 0 && (
+          <div className="exam-conflict mt">
+            <strong>Modül / teslim çakışması</strong>
+            <ul className="list compact">
+              {planConflicts.map((p) => (
+                <li key={p.id}>
+                  <span className="pick-name">{p.title}</span>
+                  <span className="muted tiny">
+                    {" "}
+                    · due {p.due.slice(5)} · sınav{" "}
+                    {uni.windows
+                      .filter((w) => p.due >= w.start && p.due <= w.end)
+                      .map((w) => formatExamRange(w))
+                      .join(", ")}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {uni.researchNote && <p className="muted tiny mt">{uni.researchNote}</p>}
+      </section>
 
       <div className="stat-pills fellow-stats">
         <div className="stat">

@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Breadcrumbs } from "../components/Breadcrumbs";
 import { PageTitle } from "../components/PageTitle";
+import { universityForFellow } from "../data/examWeeks";
 import { SCORE_CATEGORIES } from "../data/seed";
 import { fellowIssues, moduleSnapshot } from "../lib/modules";
 import { barrierRatio, fellowTotal, pctLabel, underBarrier } from "../lib/scoring";
@@ -132,6 +133,12 @@ export function Fellows() {
                   </span>
                   <span className="fellow-card-body">
                     <span className="fellow-name">{f.name}</span>
+                    <span className="muted tiny block">
+                      {universityForFellow(f.name).short}
+                      {f.department && !f.department.includes("araştırılacak")
+                        ? ` · ${f.department}`
+                        : ""}
+                    </span>
                     <span className="fellow-meta">
                       <span className={`badge ${f.low ? "danger" : "ok"}`}>{pctLabel(f.pct)}</span>
                       {f.sorunMods > 0 ? (

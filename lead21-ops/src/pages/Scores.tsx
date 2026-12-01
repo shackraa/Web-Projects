@@ -51,10 +51,10 @@ export function Scores() {
     <div className="page">
       <header className="page-head">
         <div>
-          <p className="eyebrow">Puan motoru</p>
-          <h1>Excel’in canlı kopyası</h1>
+          <p className="eyebrow">Yenibirlider · Taze puan durumu</p>
+          <h1>Taze puan durumu</h1>
           <p className="lede">
-            Ana kart idealleri (toplam {TOTAL_IDEAL}). Ekip ortalaması{" "}
+            Notion’daki puan sekmesinin canlı kopyası (toplam {TOTAL_IDEAL}). Ekip ortalaması{" "}
             <strong>{Math.round(avg)}</strong> · %80 baraj paydası bonus hariç.
           </p>
         </div>

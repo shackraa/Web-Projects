@@ -1,4 +1,4 @@
-const KEY = "lead21-ops-v5";
+const KEY = "lead21-ops-v6";
 
 export type Persisted = {
   /** Manuel puan override — yoksa aşamalardan türetilir */
@@ -17,6 +17,7 @@ export function loadState(): Partial<Persisted> | null {
     const raw = localStorage.getItem(KEY);
     if (!raw) {
       // eski sürümleri temizle; taze seed
+      localStorage.removeItem("lead21-ops-v5");
       localStorage.removeItem("lead21-ops-v4");
       localStorage.removeItem("lead21-ops-v3");
       localStorage.removeItem("lead21-ops-v2");
@@ -38,6 +39,7 @@ export function saveState(state: Persisted): void {
 
 export function clearState(): void {
   localStorage.removeItem(KEY);
+  localStorage.removeItem("lead21-ops-v5");
   localStorage.removeItem("lead21-ops-v4");
   localStorage.removeItem("lead21-ops-v3");
   localStorage.removeItem("lead21-ops-v2");

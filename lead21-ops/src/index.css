@@ -1653,3 +1653,331 @@ h3.subh,
     transition: none !important;
   }
 }
+
+/* —— Yenibirlider hub + sınav haftaları —— */
+.hub-primary {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+@media (max-width: 720px) {
+  .hub-primary {
+    grid-template-columns: 1fr;
+  }
+}
+.hub-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--line);
+  background: linear-gradient(135deg, var(--surface-2), var(--surface));
+  text-decoration: none;
+  color: inherit;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+.hub-tile:hover {
+  border-color: var(--line-strong);
+  transform: translateY(-1px);
+}
+.hub-tile.cal {
+  border-left: 3px solid #2f6b4f;
+}
+.hub-tile.msg {
+  border-left: 3px solid #8b5a2b;
+}
+.hub-tile-title {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+.hub-tile-blurb {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+.hub-anayasa h2 {
+  margin: 0.2rem 0 0.4rem;
+  font-family: var(--display);
+  font-size: 1.15rem;
+}
+.hub-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.hub-list li + li {
+  border-top: 1px solid var(--line);
+}
+.hub-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.85rem 0.15rem;
+  text-decoration: none;
+  color: inherit;
+}
+.hub-row:hover {
+  color: var(--text);
+}
+.hub-row.score strong {
+  color: #e8a0b5;
+}
+.hub-row.mentor strong {
+  color: #7eb6e8;
+}
+.hub-row.lib strong {
+  color: #7dba8a;
+}
+.hub-go {
+  font-size: 0.85rem;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  padding: 0.25rem 0.55rem;
+}
+.hub-row:hover .hub-go {
+  border-color: var(--brand);
+  color: var(--text);
+}
+.exam-panel.is-hot {
+  border-color: rgba(232, 93, 76, 0.4);
+  background: linear-gradient(180deg, rgba(232, 93, 76, 0.08), var(--surface));
+}
+.exam-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.exam-row.tight {
+  gap: 0.35rem;
+}
+.exam-badge {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.55rem;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  font-size: 0.8rem;
+  max-width: 100%;
+}
+.exam-badge.conflict {
+  border-color: rgba(232, 93, 76, 0.55);
+  background: var(--danger-soft);
+}
+.exam-badge.empty {
+  color: var(--muted);
+}
+.exam-badge-kind {
+  font-weight: 600;
+}
+.exam-badge-range {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.exam-badge-conf {
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.exam-badge.conf-kesin .exam-badge-conf {
+  color: var(--ok);
+}
+.exam-badge.conf-tahmini .exam-badge-conf {
+  color: var(--warn);
+}
+.exam-conflict {
+  border-top: 1px solid var(--line);
+  padding-top: 0.65rem;
+}
+.exam-conflict strong {
+  display: block;
+  margin-bottom: 0.35rem;
+  color: #ffb4a8;
+}
+.pick-row.exam-risk {
+  border-left: 2px solid var(--danger);
+  padding-left: 0.55rem;
+}
+.task-pill.exam-hit {
+  outline: 1px solid rgba(232, 93, 76, 0.45);
+}
+.exam-specials {
+  margin-top: 0.65rem;
+}
+.muted.tiny.block {
+  display: block;
+}
+
+/* —— Yenibirlider embed (Atakan upload, auth-free) —— */
+.ybl-embed .ybl-shell {
+  padding: 0;
+  overflow: hidden;
+}
+.ybl-topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid rgba(204, 0, 0, 0.25);
+  background: #0d0d0d;
+}
+.ybl-brand-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+.ybl-brand-row img {
+  border-radius: 4px;
+  object-fit: cover;
+}
+.ybl-user {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.ybl-personal,
+.ybl-admin {
+  padding: 1.25rem 1.35rem 1.5rem;
+}
+.ybl-month-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  margin: 1rem 0;
+}
+.ybl-month-label {
+  text-align: center;
+  min-width: 7rem;
+}
+.ybl-month-label strong {
+  display: block;
+  font-size: 1.1rem;
+}
+.ybl-year-pill {
+  padding: 0.4rem 1rem;
+  background: #c00;
+  color: #fff;
+  font-weight: 700;
+  border-radius: 4px;
+}
+.ybl-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 0.35rem;
+  max-width: 28rem;
+}
+.ybl-dow {
+  font-size: 0.7rem;
+  color: var(--muted);
+  text-align: center;
+  padding-bottom: 0.25rem;
+}
+.ybl-dow.tiny {
+  font-size: 0.58rem;
+}
+.ybl-day {
+  aspect-ratio: 1;
+  border: 1px solid #222;
+  border-radius: 4px;
+  background: #1a1a1a;
+  color: #888;
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+.ybl-day.on {
+  background: #b91c1c;
+  color: #fff;
+  border-color: #ef4444;
+}
+.ybl-admin-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
+}
+.ybl-year-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.85rem;
+}
+@media (max-width: 1100px) {
+  .ybl-year-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (max-width: 640px) {
+  .ybl-year-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.ybl-mini-month {
+  background: #111;
+  border: 1px solid #1f1f1f;
+  border-radius: 6px;
+  padding: 0.65rem;
+}
+.ybl-mini-title {
+  font-weight: 600;
+  font-size: 0.85rem;
+  margin-bottom: 0.4rem;
+}
+.ybl-mini-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+.ybl-mini-day {
+  aspect-ratio: 1;
+  border: none;
+  border-radius: 2px;
+  font-size: 0.58rem;
+  cursor: pointer;
+  padding: 0;
+}
+.ybl-legend {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 1rem;
+}
+.ybl-swatch {
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 3px;
+  border: 1px solid #222;
+  display: inline-block;
+}
+.ybl-modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.85);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 80;
+  padding: 1rem;
+}
+.ybl-modal-card {
+  background: #111;
+  border: 1px solid #222;
+  border-radius: 10px;
+  padding: 1.25rem;
+  min-width: min(100%, 20rem);
+  max-width: 26rem;
+}
+.ybl-modal-card h3 {
+  margin: 0 0 0.75rem;
+}
+.ybl-modal-card .btn {
+  margin-top: 1rem;
+  width: 100%;
+}
