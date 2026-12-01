@@ -30,7 +30,7 @@ jobs:
           VITE_ROUTER: hash
         run: |
           npm ci
-          npm run build -- --base=/Web-Projects/
+          npm run build
           cp dist/index.html dist/404.html
       - uses: actions/upload-pages-artifact@v3
         with:
