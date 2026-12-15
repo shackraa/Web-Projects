@@ -48,7 +48,7 @@ const HEAT_LEVELS_DARK: HeatLevel[] = [
   { max: 2, label: "1–2", color: "#3f1218", fg: "#f5f5f7" },
   { max: 5, label: "3–5", color: "#6f1520", fg: "#fff" },
   { max: 10, label: "6–10", color: "#a81824", fg: "#fff" },
-  { max: 15, label: "11–15", color: "#d61f2c", fg: "#fff" },
+  { max: 15, label: "11–15", color: "#8b74e8", fg: "#fff" },
   { max: Infinity, label: "16+", color: "#ff453a", fg: "#fff" },
 ];
 
@@ -57,7 +57,7 @@ const HEAT_LEVELS_LIGHT: HeatLevel[] = [
   { max: 2, label: "1–2", color: "#f7d4d7", fg: "#5c1a1f" },
   { max: 5, label: "3–5", color: "#ef9aa3", fg: "#3f1014" },
   { max: 10, label: "6–10", color: "#e15a67", fg: "#fff" },
-  { max: 15, label: "11–15", color: "#d61f2c", fg: "#fff" },
+  { max: 15, label: "11–15", color: "#8b74e8", fg: "#fff" },
   { max: Infinity, label: "16+", color: "#b91c28", fg: "#fff" },
 ];
 
@@ -446,17 +446,17 @@ export function YenibirliderEmbed() {
       <div className="ybl-shell panel" data-tour="ybl-shell">
         <div className="ybl-topbar" data-ybl-topbar="1">
           <div className="ybl-brand-row">
-            <img
-              src={`${import.meta.env.BASE_URL}yenibirlider-logo.png`}
-              alt="Yenibirlider"
-              width={28}
-              height={28}
-              onError={(e) => {
-                (e.target as HTMLImageElement).style.display = "none";
-              }}
-            />
+            <span className="brand-luron-mark ybl-inline-mark" aria-hidden="true">
+              <svg viewBox="0 0 28 28" width="28" height="28" focusable="false">
+                <g fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+                  <path d="M6 20c2.2-3.6 4.2-5.4 8-5.4s5.8 1.8 8 5.4" />
+                  <path d="M8 14.5c1.6-2.6 3.1-3.9 6-3.9s4.4 1.3 6 3.9" />
+                  <path d="M10 9c1.1-1.8 2.2-2.7 4-2.7s2.9.9 4 2.7" />
+                </g>
+              </svg>
+            </span>
             <div className="ybl-brand-text">
-              <strong>Yenibirlider</strong>
+              <strong>luron.ai</strong>
               {role === "fellow" ? (
                 <span className="ybl-brand-meta muted tiny">
                   {fellow}

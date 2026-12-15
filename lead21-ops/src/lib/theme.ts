@@ -9,7 +9,7 @@ export function readTheme(): ThemeMode {
   } catch {
     /* ignore */
   }
-  return "dark";
+  return "light";
 }
 
 export function applyTheme(mode: ThemeMode) {

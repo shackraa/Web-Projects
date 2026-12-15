@@ -54,7 +54,7 @@ export const SCORE_CATEGORIES: ScoreCategory[] = [
       { code: "li", label: "LinkedIn post — 5 gün", ideal: 7 },
     ],
   },
-  { code: "sm_profil", label: "SM Profil #LEAD21", ideal: 15 },
+  { code: "sm_profil", label: "SM Profil #Luron Fellowship", ideal: 15 },
   { code: "kurucu_acilis", label: "Kurucular — açılış", ideal: 6 },
   { code: "kocluk", label: "Koçluk", ideal: 16 },
   {
@@ -581,7 +581,7 @@ export type StageProgress = {
 
 /** Modüllerde items yoksa kullanılan varsayılan aşamalar */
 export const MODULE_FALLBACK_STAGES: Record<string, { code: string; label: string }[]> = {
-  sm_profil: [{ code: "bio", label: "SM / LinkedIn #LEAD21" }],
+  sm_profil: [{ code: "bio", label: "SM / LinkedIn #Luron Fellowship" }],
   kurucu_acilis: [{ code: "leadup", label: "LEAD UP açılış" }],
   kocluk: [
     { code: "s1", label: "Seans 1" },
@@ -698,7 +698,7 @@ export const MAIL_TEMPLATES = [
   {
     id: "eksik",
     label: "Eksik teslim hatırlatması",
-    subject: "LEAD21 — eksik teslim hatırlatması",
+    subject: "Luron Fellowship — eksik teslim hatırlatması",
     body: `Merhaba {{isim}},
 
 {{kalem}} için henüz teslim/katılım kaydı görünmüyor (deadline: {{deadline}}).
@@ -706,12 +706,12 @@ export const MAIL_TEMPLATES = [
 Lütfen kanıt linkini veya kısa notu Erşen'e ilet.
 
 Teşekkürler,
-LEAD21 Ops`,
+Luron Fellowship Ops`,
   },
   {
     id: "baraj",
     label: "%80 baraj uyarısı",
-    subject: "LEAD21 — puan barajı uyarısı",
+    subject: "Luron Fellowship — puan barajı uyarısı",
     body: `Merhaba {{isim}},
 
 Güncel puanın barajın (%80) altında. Kısa bir check-in yapalım; geciken teslimleri birlikte netleştirelim.
@@ -721,12 +721,12 @@ Erşen`,
   {
     id: "deadline",
     label: "Yaklaşan deadline",
-    subject: "LEAD21 — yaklaşan deadline",
+    subject: "Luron Fellowship — yaklaşan deadline",
     body: `Merhaba {{isim}},
 
 Hatırlatma: {{kalem}} — {{deadline}}.
 
-LEAD21`,
+Luron Fellowship`,
   },
 ] as const;
 
@@ -752,7 +752,7 @@ export const MAIL_CHAINS: MailChain[] = [
       {
         level: 1,
         label: "Nazik hatırlatma",
-        subject: "LEAD21 — kısa hatırlatma: {{kalem}}",
+        subject: "Luron Fellowship — kısa hatırlatma: {{kalem}}",
         body: `Merhaba {{isim}},
 
 {{kalem}} için kayıt henüz yok (deadline {{deadline}}). Kısa bir update yeter.
@@ -762,7 +762,7 @@ Erşen`,
       {
         level: 2,
         label: "Net uyarı",
-        subject: "LEAD21 — ikinci hatırlatma: {{kalem}}",
+        subject: "Luron Fellowship — ikinci hatırlatma: {{kalem}}",
         body: `Merhaba {{isim}},
 
 {{kalem}} hâlâ eksik. Bu tur puanı etkiliyor; bugün/yarın netleştirelim.
@@ -772,7 +772,7 @@ Erşen`,
       {
         level: 3,
         label: "Baraj / disiplin",
-        subject: "LEAD21 — son çağrı: {{kalem}}",
+        subject: "Luron Fellowship — son çağrı: {{kalem}}",
         body: `Merhaba {{isim}},
 
 {{kalem}} için üçüncü yazım. %80 baraj ve summit katılımı risk altında. Lütfen hemen yaz.
@@ -788,7 +788,7 @@ Erşen`,
       {
         level: 1,
         label: "Check-in",
-        subject: "LEAD21 — puan check-in",
+        subject: "Luron Fellowship — puan check-in",
         body: `Merhaba {{isim}},
 
 Puanın barajın altında görünüyor. 15 dk konuşalım mı?
@@ -798,7 +798,7 @@ Erşen`,
       {
         level: 2,
         label: "Aksiyon listesi",
-        subject: "LEAD21 — baraj için net aksiyonlar",
+        subject: "Luron Fellowship — baraj için net aksiyonlar",
         body: `Merhaba {{isim}},
 
 Baraj için öncelik: geciken teslimler + mentör/SLJ. Listeyi bu hafta kapatalım.
@@ -808,7 +808,7 @@ Erşen`,
       {
         level: 3,
         label: "Yaptırım sinyali",
-        subject: "LEAD21 — baraj ve summit",
+        subject: "Luron Fellowship — baraj ve summit",
         body: `Merhaba {{isim}},
 
 %80 altına kalırsak summit/puan yaptırımı masada. Bu hafta toparlayalım.
@@ -824,7 +824,7 @@ Erşen`,
       {
         level: 1,
         label: "Soft",
-        subject: "LEAD21 — {{kalem}} takibi",
+        subject: "Luron Fellowship — {{kalem}} takibi",
         body: `Merhaba {{isim}},
 
 {{kalem}} tarafında bir takılma görünüyor. Ne lazım?
@@ -834,7 +834,7 @@ Erşen`,
       {
         level: 2,
         label: "Sert",
-        subject: "LEAD21 — {{kalem}} netleştirme",
+        subject: "Luron Fellowship — {{kalem}} netleştirme",
         body: `Merhaba {{isim}},
 
 {{kalem}} için deadline kaçmış durumda. Bugün cevap bekliyorum.
@@ -844,7 +844,7 @@ Erşen`,
       {
         level: 3,
         label: "Artistlik",
-        subject: "LEAD21 — son uyarı",
+        subject: "Luron Fellowship — son uyarı",
         body: `Merhaba {{isim}},
 
 Bu üçüncü yazım. Program disiplinini bozan taraftayız; hemen toparla.
@@ -860,7 +860,7 @@ Erşen`,
       {
         level: 1,
         label: "Takvim iste",
-        subject: "LEAD21 — mentör görüşmesi takvimi",
+        subject: "Luron Fellowship — mentör görüşmesi takvimi",
         body: `Merhaba {{isim}},
 
 Mentör 2. görüşme için tarih netleşsin. Mentörüne yazıp bana CC.
@@ -870,7 +870,7 @@ Erşen`,
       {
         level: 2,
         label: "Eylül kaçtı",
-        subject: "LEAD21 — mentör görüşmesi gecikmesi",
+        subject: "Luron Fellowship — mentör görüşmesi gecikmesi",
         body: `Merhaba {{isim}},
 
 Ekim mentörü için Eylül temasını kaçırmışız. Bu hafta slot kilitle.
@@ -880,7 +880,7 @@ Erşen`,
       {
         level: 3,
         label: "Triple yasak",
-        subject: "LEAD21 — mentörlük kuralı",
+        subject: "Luron Fellowship — mentörlük kuralı",
         body: `Merhaba {{isim}},
 
 Görüşmeleri üst üste yığmak (triple) yok. Planı düzgün yay.

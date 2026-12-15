@@ -26,7 +26,7 @@ import { useStore } from "./state";
 /** Sol menü etiketi = sayfa h1 ile birebir örtüşür */
 const NAV = [
   { to: "/", label: "Bu ay", end: true },
-  { to: "/hub", label: "Yenibirlider" },
+  { to: "/hub", label: "Program" },
   { to: "/puan", label: "Puan Durumu" },
   { to: "/yogunluk-takvimi", label: "Yoğunluk Takvimi" },
   { to: "/fellows", label: "Fellow’lar" },
@@ -128,7 +128,7 @@ function Shell() {
           <span className="nav-toggle-bars" aria-hidden />
           Menü
         </button>
-        <NavLink to="/" className="mobile-brand" end aria-label="LEAD21 ana sayfa">
+        <NavLink to="/" className="mobile-brand" end aria-label="luron.ai ana sayfa">
           <BrandMark compact />
         </NavLink>
         <GlobalTools
@@ -155,7 +155,7 @@ function Shell() {
             className="brand-block"
             end
             onClick={() => setNavOpen(false)}
-            aria-label="LEAD21 ana sayfa"
+            aria-label="luron.ai ana sayfa"
           >
             <BrandMark />
           </NavLink>
@@ -203,7 +203,7 @@ function Shell() {
 
       <main className="main">
         <div className="main-topbar desktop-only">
-          <p className="main-topbar-hint muted tiny">Erşen İkibudak · {PERIOD.name}</p>
+          <p className="main-topbar-hint muted tiny">Koordinatör · {PERIOD.name}</p>
           <GlobalTools onStartTour={tour.start} />
         </div>
         <Routes>

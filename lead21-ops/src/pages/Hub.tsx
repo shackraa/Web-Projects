@@ -18,7 +18,7 @@ const PRIMARY: HubItem[] = [
     tone: "cal",
   },
   {
-    title: "LEAD21 Önemli Mesajlar",
+    title: "Luron Önemli Mesajlar",
     blurb: "Koordinatör notları ve duyuru yüzeyi — görevler + mail zinciri.",
     to: "/gorevler",
     tone: "msg",
@@ -67,11 +67,11 @@ const CORE: HubItem[] = [
 export function HubPage() {
   return (
     <div className="page">
-      <PageTitle title="Yenibirlider" />
-      <Breadcrumbs items={[{ label: "Bu ay", to: "/" }, { label: "Yenibirlider" }]} />
+      <PageTitle title="Program" />
+      <Breadcrumbs items={[{ label: "Bu ay", to: "/" }, { label: "Program" }]} />
       <header className="page-head">
         <div>
-          <h1>Yenibirlider</h1>
+          <h1>Program</h1>
           <p className="lede">
             {PERIOD.name} Notion sekmelerinin panel karşılıkları. Puan tablosu ve yoğunluk
             takvimi buradan ayrı ayrı açılır.
@@ -83,7 +83,7 @@ export function HubPage() {
       </header>
 
       <section className="hub-anayasa panel mb">
-        <h2>LEAD21 Fellowship Programı 10. Dönem Anayasası</h2>
+        <h2>Luron Fellowship Programı 10. Dönem Anayasası</h2>
         <p className="muted">
           PDF Notion’da; burada program kuralları puan + plan + SSS ile yaşar.
         </p>

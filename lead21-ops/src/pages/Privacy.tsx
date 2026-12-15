@@ -11,7 +11,7 @@ export function PrivacyPage() {
         <div>
           <p className="eyebrow">Privacy</p>
           <h1>Gizlilik</h1>
-          <p className="lede">LEAD21 Ops koordinatör paneli — örnek / operasyon verisi.</p>
+          <p className="lede">Luron Ops koordinatör paneli — örnek / operasyon verisi.</p>
         </div>
       </header>
       <section className="panel prose-panel">

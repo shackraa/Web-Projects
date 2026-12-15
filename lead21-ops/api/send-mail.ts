@@ -105,7 +105,7 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const key = process.env.RESEND_API_KEY?.trim() ?? "";
-  const from = process.env.MAIL_FROM?.trim() || "LEAD21 Ops <onboarding@resend.dev>";
+  const from = process.env.MAIL_FROM?.trim() || "luron.ai Ops <onboarding@resend.dev>";
 
   if (!key) {
     return json({
