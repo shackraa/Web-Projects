@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 72" role="img" aria-label="luron.ai">
+  <g fill="none" stroke="#c4b5ff" stroke-width="3.2" stroke-linecap="round" transform="translate(4,12)">
+    <path d="M4 36c5-10 10-15 18-15s13 5 18 15"/>
+    <path d="M8 24c3.5-7 7-10.5 14-10.5s10.5 3.5 14 10.5"/>
+    <path d="M12 14c2.5-4.5 5-6.5 10-6.5s7.5 2 10 6.5"/>
+  </g>
+  <text x="64" y="42" fill="#c4b5ff" font-family="Inter, Noto Sans, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="28" font-weight="600" letter-spacing="-0.8">luron.ai</text>
+</svg>
